@@ -213,7 +213,7 @@ p.lab{margin:0 0 10px}
 .mbar,.bnav{display:none}
 .amt .round{width:40px;padding:0;justify-content:center}
 @media(max-width:900px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs{display:none}
-.bnav{display:flex;position:sticky;bottom:0;background:var(--panel);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:2}.bnav button{flex:1;height:52px;border:0;background:none;color:var(--mute);font-weight:500}.bnav button.on{color:var(--ink);box-shadow:inset 0 2px 0 var(--accent)}
+.bnav{display:flex;position:sticky;bottom:0;background:var(--panel);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:2}.bnav button{flex:1;min-width:0;height:52px;padding:0 2px;border:0;background:none;color:var(--mute);font-size:12px;font-weight:500;white-space:nowrap}.bnav button.on{color:var(--ink);box-shadow:inset 0 2px 0 var(--accent)}
 body.tab-mine .mbar{display:flex;position:sticky;bottom:52px;gap:12px;align-items:center;padding:10px 16px;background:var(--panel);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:2}.mbar span{flex:none;font-size:13px;color:var(--mute)}.mbar b{color:var(--ink);font-size:18px}.mbar .big{flex:1}
 body.inapp #toast{bottom:130px}}
 @media(max-width:600px){.steps{grid-template-columns:minmax(0,1fr)}.apptop .nav .mono{display:none}}
@@ -617,7 +617,7 @@ body.inapp #docsBtn{display:none}
   </aside>
 
   <div class="mbar"><span><b id="msecs">20</b>s</span><button class="big" id="drill2" disabled>Deploy</button></div>
-  <nav class="bnav"><button data-tab="belt">Belt</button><button data-tab="observatory">Stats</button><button data-tab="refinery">Refinery</button><button data-tab="cosm">COSM</button><button id="commsBtn2">Comms</button></nav>
+  <nav class="bnav"><button data-tab="belt">Belt</button><button data-tab="observatory">Stats</button><button data-tab="refinery">Refinery</button><button data-tab="cosm">COSM</button><button data-tab="scan">Scan</button><button id="commsBtn2">Comms</button></nav>
 </main>
 
 
