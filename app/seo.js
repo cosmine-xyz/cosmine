@@ -19,6 +19,10 @@ export const PAGES = Object.freeze({
     title: "COSM Token | Cosmine Rewards, Supply and Buybacks",
     description: "Explore COSM, the fixed-supply token for Cosmine asteroid mining on Elysium. Track live Reward Vault emissions, Scan burns, buybacks, and contract addresses.",
   },
+  "/scan": {
+    title: "Scan | Live Cosmine On-Chain Transactions on Elysium",
+    description: "Watch live Cosmine smart contract transactions on Elysium Mainnet in real time: drills, Orbit settlements, claims, Refinery locks, and verified block links.",
+  },
   "/docs": {
     title: "Cosmine Docs | Elysium Mining, Wallets and Game Rules",
     description: "Read the Cosmine guide to Elysium wallets, HYPE, COSM, asteroid grades, Orbits, scanning, the Refinery, fees, randomness, and the risks of on-chain mining.",

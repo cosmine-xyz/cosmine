@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
-import { createPublicClient, http as vhttp, defineChain, verifyMessage, isAddress, getAddress, parseAbiItem } from "viem";
+import { createPublicClient, http as vhttp, defineChain, verifyMessage, isAddress, getAddress, parseAbiItem, formatEther, toFunctionSelector } from "viem";
 import { PAGES } from "../app/seo.js";
 import { normalizeSiteUrl, isPublicHost, renderSeo, robots, sitemap } from "./seo.js";
 
@@ -147,7 +147,97 @@ async function api(req, res, p) {
   if (p === "/api/stats/orbits") return json(res, 200, { orbits: stats.orbits.slice(-50).reverse() });
   if (p === "/api/stats/miners") return json(res, 200, { miners: [...stats.miners.entries()].sort((a, b) => b[1].hype - a[1].hype).slice(0, 20).map(([addr, v]) => ({ addr, ...v })) });
   if (p === "/api/stats/state") return liveState ? json(res, 200, liveState) : json(res, 503, { error: "syncing" });
+  if (p === "/api/stats/txs") {
+    const key = new URL(req.url, "http://x").searchParams.get("contract") || "game";
+    const data = await getLiveTxs(key);
+    return data ? json(res, 200, data) : json(res, 503, { error: "explorer unavailable" });
+  }
   json(res, 404, { error: "not found" });
+}
+
+const txCache = new Map(); // key -> { ts, data }
+const SCAN_META = {
+  game: { name: "CosmineGame", field: "game" },
+  refinery: { name: "CosmRefinery", field: "refinery" },
+  vault: { name: "RewardVault", field: "vault" },
+  beacon: { name: "RandomBeacon", field: "beacon" },
+  buyback: { name: "BuybackEngine", field: "buyback" },
+};
+const SELECTORS = (() => {
+  const map = new Map();
+  try {
+    const abis = JSON.parse(fs.readFileSync(path.join(ROOT, "server", "abi.json"), "utf8"));
+    for (const abi of Object.values(abis)) {
+      if (!Array.isArray(abi)) continue;
+      for (const item of abi) {
+        if (item?.type === "function") {
+          try { map.set(toFunctionSelector(item).toLowerCase(), item.name); } catch {}
+        }
+      }
+    }
+  } catch {}
+  return map;
+})();
+const prettyMethod = (fn, input) => {
+  const sel = input && input.length >= 10 ? String(input).slice(0, 10).toLowerCase() : "";
+  const raw = String(fn || "").split("(")[0].trim() || SELECTORS.get(sel) || "";
+  if (raw) {
+    const map = {
+      drill: "Drill", claim: "Claim", closeOrbit: "Close Orbit", settleOrbit: "Settle Orbit",
+      requestScan: "Scan Tile", lock: "Lock COSM", release: "Release COSM", withdraw: "Withdraw",
+      reveal: "Reveal Seed", commit: "Commit", executeBuyback: "Buyback", setGame: "Setup",
+      settle: "Settle Orbit", close: "Close Orbit", refund: "Refund",
+    };
+    return map[raw] || raw;
+  }
+  if (!input || input === "0x") return "Transfer";
+  return sel || "Call";
+};
+async function getLiveTxs(key) {
+  const meta = SCAN_META[key] || SCAN_META.game;
+  const cfg = siteConfig();
+  const address = cfg?.addresses?.[meta.field];
+  if (!address) return null;
+  const cached = txCache.get(meta.field);
+  if (cached && now() - cached.ts < 5000) return cached.data;
+  const explorer = (cfg.explorer || "https://elysium.kinetiq.xyz/explorer").replace(/\/$/, "");
+  const apiBase = process.env.ELYSIUM_EXPLORER_API || `${explorer}/api`;
+  try {
+    const [txRes, balRes] = await Promise.all([
+      fetch(`${apiBase}?module=account&action=txlist&address=${address}&sort=desc&page=1&offset=40`).then((r) => r.json()),
+      fetch(`${apiBase}?module=account&action=balance&address=${address}`).then((r) => r.json()),
+    ]);
+    const list = Array.isArray(txRes.result) ? txRes.result : [];
+    const txs = list.map((tx) => ({
+      hash: tx.hash,
+      block: Number(tx.blockNumber || 0),
+      time: Number(tx.timeStamp || 0) * 1000,
+      from: tx.from,
+      to: tx.to || address,
+      valueHype: Number(formatEther(BigInt(tx.value || "0"))),
+      method: prettyMethod(tx.functionName, tx.input),
+      ok: tx.isError !== "1" && tx.txreceipt_status !== "0",
+      gasUsed: Number(tx.gasUsed || 0),
+    }));
+    const balanceHype = balRes && balRes.result && /^\d+$/.test(String(balRes.result))
+      ? Number(formatEther(BigInt(balRes.result))) : 0;
+    const data = {
+      contract: meta.field,
+      name: meta.name,
+      address,
+      explorer,
+      explorerUrl: `${explorer}/address/${address}`,
+      balanceHype,
+      latestBlock: txs[0]?.block || 0,
+      updatedAt: now(),
+      txs,
+    };
+    txCache.set(meta.field, { ts: now(), data });
+    return data;
+  } catch (e) {
+    if (cached) return cached.data;
+    return null;
+  }
 }
 
 const server = http.createServer(async (req, res) => {

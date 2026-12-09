@@ -7,10 +7,10 @@ import { normalizeSiteUrl, isPublicHost, renderSeo, robots, sitemap } from "../s
 const html = fs.readFileSync(new URL("../app/index.html", import.meta.url), "utf8");
 const origin = "https://cosmine.example";
 
-test("all six public pages have unique Cosmine titles and descriptions", () => {
-  assert.equal(Object.keys(PAGES).length, 6);
-  assert.equal(new Set(Object.values(PAGES).map(p => p.title)).size, 6);
-  assert.equal(new Set(Object.values(PAGES).map(p => p.description)).size, 6);
+test("all seven public pages have unique Cosmine titles and descriptions", () => {
+  assert.equal(Object.keys(PAGES).length, 7);
+  assert.equal(new Set(Object.values(PAGES).map(p => p.title)).size, 7);
+  assert.equal(new Set(Object.values(PAGES).map(p => p.description)).size, 7);
   for (const page of Object.values(PAGES)) {
     assert.match(page.title, /Cosmine/);
     assert(page.title.length <= 65);
@@ -55,7 +55,7 @@ test("site URL validation rejects local domains, credentials, paths and insecure
 });
 test("sitemap lists only real public routes and robots advertises it", () => {
   const xml = sitemap(origin);
-  assert.equal((xml.match(/<loc>/g) || []).length, 6);
+  assert.equal((xml.match(/<loc>/g) || []).length, 7);
   for (const path of Object.keys(PAGES)) assert(xml.includes(`<loc>${origin + path}</loc>`));
   assert(!xml.includes("#"));
   assert.match(robots(origin, true), /Disallow: \/api\//);
