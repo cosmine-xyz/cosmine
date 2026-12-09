@@ -230,10 +230,17 @@ body.inapp #toast{bottom:130px}}
 .log div{display:grid;grid-template-columns:70px 1fr auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
 .log span:first-child{color:var(--mute);font-variant-numeric:tabular-nums}
 .log span:last-child{color:var(--mute);white-space:nowrap}
-.comms{position:fixed;top:72px;left:0;bottom:0;width:min(380px,100vw);z-index:16;display:flex;flex-direction:column;background:var(--panel);backdrop-filter:blur(18px);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-body.comms-open .comms{transform:none}
-body:not(.inapp) .comms{display:none}
+.comms{position:fixed;top:72px;left:0;bottom:0;width:min(380px,100vw);z-index:16;display:flex;flex-direction:column;background:var(--panel);backdrop-filter:blur(18px);border-right:1px solid var(--line);transform:translateX(-104%);opacity:0;pointer-events:none;transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .26s ease}
+body.comms-open .comms{transform:translateX(0);opacity:1;pointer-events:auto}
+body:not(.inapp) .comms,body:not(.inapp) .comms-tab{display:none}
+#app .wrap{transition:margin-left .38s cubic-bezier(.22,1,.36,1)}
 @media(min-width:1400px){body.comms-open #app .wrap{margin-left:max(400px,calc((100vw - 1240px)/2));margin-right:auto}}
+.comms-tab{position:fixed;left:0;top:50%;transform:translate(0,-50%);z-index:15;display:inline-flex;align-items:center;gap:8px;padding:12px 13px 12px 10px;border:1px solid var(--line);border-left:0;border-radius:0 14px 14px 0;background:var(--panel);backdrop-filter:blur(16px);color:var(--ink);font:600 13px "Inter Tight",sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.08);opacity:1;transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .24s ease,padding-left .2s ease}
+.comms-tab:hover{padding-left:15px;border-color:var(--ink)}
+.comms-tab .live-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.comms-tab .chev{font-size:15px;line-height:1;color:var(--mute)}
+body.comms-open .comms-tab{transform:translate(-115%,-50%);opacity:0;pointer-events:none}
+@media(max-width:900px){.comms-tab{display:none}}
 .ch-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
 .ch-head b{display:block;font-size:15px}
 .ch-list{flex:1;overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
@@ -526,7 +533,7 @@ body.inapp #docsBtn{display:none}
           <section id="d-cosm"><h2>COSM token</h2><p>COSM has a fixed supply of 1,000,000,000 and was launched on Montra, so it has no mint function and no owner keys. Mining rewards come from the Reward Vault, which emits 0.0005% of its balance per Orbit and has no withdraw function. Buybacks (1% of deposits plus Montra creator fees) refill it. COSM is used to Scan (burned) and to lock in the Refinery for HYPE yield. See the COSM page for live numbers.</p></section>
           <section id="d-refinery"><h2>Refinery</h2><p>Lock COSM to earn a share of 1% of all HYPE deployed, proportional to your share of locked COSM. Claim HYPE at any time. Releasing COSM takes 3 days and the released part stops earning.</p></section>
           <section id="d-random"><h2>Randomness &amp; verification</h2><p>Each Orbit's random number comes from an operator hash chain committed before the game started, mixed with the hash of the block in which the Orbit was closed. The operator cannot change values after committing, and nobody knows the block hash while deposits are open. If the operator fails to reveal within 10 minutes, anyone can void the Orbit: every deposit is refunded in full and 10 HYPE of the operator's bond goes to the Nebula Pot. Every reveal and grade roll is public and can be recomputed from on-chain data.</p></section>
-          <section id="d-comms"><h2>Comms</h2><p>The public Sector chat on the left. Reading is open to everyone. To post, connect your wallet and sign a one-time message (it costs no gas). Your wallet address is your name, so nobody can post as you. Type <code>@x,y</code> to tag an asteroid; others can click it to jump to that tile.</p></section>
+          <section id="d-comms"><h2>Comms</h2><p>The public Sector chat on the left can be minimized or expanded anytime. Reading is open to everyone. Once your wallet is connected at the top right, you can post immediately with no second login. Type <code>@x,y</code> to tag an asteroid; others can click it to jump to that tile.</p></section>
           <section id="d-contracts"><h2>Contracts</h2><div id="dContracts"><div class="scroll"><table class="hist"><tbody><tr><td>COSM token</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821" target="_blank" rel="noopener noreferrer">0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821</a></td></tr><tr><td>CosmineGame</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623" target="_blank" rel="noopener noreferrer">0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623</a></td></tr><tr><td>RewardVault</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x23cFceB758D8AcE93146DB4ED286F2465eb24619" target="_blank" rel="noopener noreferrer">0x23cFceB758D8AcE93146DB4ED286F2465eb24619</a></td></tr><tr><td>CosmRefinery</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5" target="_blank" rel="noopener noreferrer">0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5</a></td></tr><tr><td>RandomBeacon</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0xE7519Bd88Dea5689Dd22B8BE0850c259549447Af" target="_blank" rel="noopener noreferrer">0xE7519Bd88Dea5689Dd22B8BE0850c259549447Af</a></td></tr><tr><td>BuybackEngine</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0xfbFcB5bF38F562900fdD541cF00373F0e0a64Da8" target="_blank" rel="noopener noreferrer">0xfbFcB5bF38F562900fdD541cF00373F0e0a64Da8</a></td></tr></tbody></table></div></div><p>The owner can only change parameters inside hard caps (fees ≤ 5%, emission ≤ 0.002% per Orbit, Scan price 50–5,000 COSM) and pause new deposits. Claims and refunds can never be paused, and no function can move player funds anywhere but back to players.</p></section>
           <section id="d-risks"><h2>Risks</h2><ul><li>HYPE you deploy can be lost: Void asteroids and collapses pay nothing.</li><li>COSM's price is set by the market and can fall.</li><li>Smart contracts can have bugs even after review. Only deploy what you can afford to lose.</li></ul></section>
           <section id="d-faq"><h2>FAQ</h2><p><b>Do I need COSM to play?</b> No. You mine with HYPE; COSM is only needed to Scan.</p><p><b>When can I claim?</b> Anytime after the Orbit settles, usually seconds after it closes. Unclaimed rewards never expire.</p><p><b>What does Autopilot do?</b> It picks asteroids for you at the start of every Orbit using the route you chose. Your wallet asks you to confirm each Orbit's transaction.</p><p><b>Why was my deposit refunded?</b> The asteroid was mined by the previous Orbit before yours settled, or the Orbit was voided.</p></section>
@@ -536,8 +543,9 @@ body.inapp #docsBtn{display:none}
     <p class="mono demo foot demo-only">Demo mode: simulated miners and data, contracts not deployed yet. Orbits run 20 seconds here instead of 60. COSM contract: not launched.</p>
   </div>
 
+  <button class="comms-tab" id="commsTab" aria-label="Open Comms" title="Open Comms"><span class="live-dot"></span><span>Comms</span><i class="cnt" id="commsTabCnt"></i><span class="chev" aria-hidden="true">›</span></button>
   <aside class="comms" id="comms" aria-label="Comms chat">
-    <div class="ch-head"><div><b>Comms</b><span class="lab" id="chState">Sector 1 channel</span></div><button class="pill round" id="commsClose" aria-label="Close Comms">✕</button></div>
+    <div class="ch-head"><div><b>Comms</b><span class="lab" id="chState">Sector 1 channel</span></div><button class="pill round" id="commsClose" aria-label="Minimize Comms" title="Minimize Comms">‹</button></div>
     <div class="ch-list" id="chList" aria-live="polite"></div>
     <div class="ch-id" id="chId"></div>
     <form class="ch-form" id="chForm"><input id="chIn" maxlength="240" placeholder="Message the Sector… tag a tile like @12,8" autocomplete="off" aria-label="Message"><button class="pill solid" id="chSend">Send</button></form>
@@ -811,17 +819,30 @@ let db=null,me=null,msgs=[],unread=0,lastSend=0,guest=false;
 const hue=a=>{let h=0;for(const c of a)h=(h*31+c.charCodeAt(0))%360;return h};
 const fmtTxt=t=>esc(t).replace(/@(\d{1,2}),(\d{1,2})/g,(m,x,y)=>+x<G&&+y<G?`<button class="coord" data-x="${x}" data-y="${y}">${x},${y}</button>`:m);
 function openComms(){document.body.classList.add('comms-open');unread=0;renderBadge();renderChat()}
-$('#commsBtn').onclick=$('#commsBtn2').onclick=()=>document.body.classList.contains('comms-open')?document.body.classList.remove('comms-open'):openComms();
-$('#commsClose').onclick=()=>document.body.classList.remove('comms-open');
-function renderBadge(){const c=$('#commsCnt');c.textContent=unread>9?'9+':unread;c.classList.toggle('on',unread>0)}
-function renderId(){const box=$('#chId'),inp=$('#chIn'),send=$('#chSend');let can=false;
- if(CH&&CH.comms){const addr=S.addr||(CH.comms.session&&CH.comms.session.address);can=true;box.innerHTML=addr?`<span>Posting as</span><b>${esc(short(addr))}</b><span class="tag">wallet</span>`:'<span>Reading is open to all. Connect your wallet to post.</span><button class="pill solid" id="chConnect">Connect wallet</button>';inp.disabled=send.disabled=false;const c=$('#chConnect');if(c)c.onclick=()=>CH.connect();return}
- if(LIVE_DEFAULT){box.innerHTML=S.addr?`<span>Posting as</span><b>${esc(short(S.addr))}</b><span class="tag">wallet</span>`:'<span>Reading is open to all. Connect your wallet to post.</span><button class="pill solid" id="chConnect">Connect wallet</button>';inp.disabled=send.disabled=false;const c=$('#chConnect');if(c)c.onclick=connectWallet;return}
- if(!db){box.innerHTML='<span>Public chat needs a signed-in Claude session here. In the live app it runs on the Cosmine server.</span>'}
+function closeComms(){document.body.classList.remove('comms-open')}
+$('#commsBtn').onclick=$('#commsBtn2').onclick=()=>document.body.classList.contains('comms-open')?closeComms():openComms();
+$('#commsTab').onclick=openComms;
+$('#commsClose').onclick=closeComms;
+function renderBadge(){const txt=unread>9?'9+':unread;for(const id of['#commsCnt','#commsTabCnt']){const c=$(id);if(!c)continue;c.textContent=txt;c.classList.toggle('on',unread>0)}}
+function renderId(){const box=$('#chId'),inp=$('#chIn'),send=$('#chSend');
+ if((CH&&CH.comms)||LIVE_DEFAULT){
+  const addr=S.addr||(CH&&CH.comms&&CH.comms.session&&CH.comms.session.address);
+  if(addr){
+   box.innerHTML=`<span>Posting as</span><b>${esc(short(addr))}</b><span class="tag">connected</span>`;
+   inp.disabled=send.disabled=false;
+   inp.placeholder='Message the Sector… tag a tile like @12,8';
+  }else{
+   box.innerHTML='<span>Reading is open to all. Connect your wallet at the top right to post.</span>';
+   inp.disabled=send.disabled=true;
+   inp.placeholder='Connect your wallet at the top right to chat…';
+  }
+  return;
+ }
+ let can=false;
+ if(!db){box.innerHTML='<span>Public chat runs on the live Cosmine server.</span>'}
  else if(S.addr){can=true;box.innerHTML=`<span>Posting as</span><b>${esc(short(S.addr))}</b><span class="tag">${S.sig?'wallet signed':'wallet'}</span>`}
- else if(guest){can=true;box.innerHTML='<span>Posting as a <b>guest</b> (preview only, no wallet)</span><button class="pill" id="chConnect">Connect wallet</button>'}
- else{box.innerHTML='<span>Connect a wallet to post. Your address is your name.</span><button class="pill solid" id="chConnect">Connect wallet</button><button class="pill" id="chGuest">Preview as guest</button>'}
- inp.disabled=send.disabled=!can;const c=$('#chConnect');if(c)c.onclick=connectWallet;const g=$('#chGuest');if(g)g.onclick=()=>{guest=true;renderId()}}
+ else{box.innerHTML='<span>Connect your wallet at the top right to post.</span>'}
+ inp.disabled=send.disabled=!can}
 function renderChat(){const list=$('#chList'),atBottom=list.scrollHeight-list.scrollTop-list.clientHeight<60;
  const items=msgs.map(m=>({...m,t:m.t||0})).concat(events).sort((a,b)=>a.t-b.t).slice(-120);
  list.innerHTML=items.length?items.map(m=>m.sys?`<div class="evt"><i style="background:${m.col}"></i><span>${fmtTxt(m.txt)}</span></div>`:
