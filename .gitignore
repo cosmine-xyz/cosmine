@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+contracts/node_modules/
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+!contracts/.env.example
+
+# Runtime data & randomness secret seed (NEVER commit)
+data/
+data/chain.json
+data/messages.jsonl
+
+# Hardhat build artifacts & cache
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+coverage/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+{
+  "buyback": "0xfbFcB5bF38F562900fdD541cF00373F0e0a64Da8",
+  "network": "elysium",
+  "cosm": "0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821",
+  "vault": "0x23cFceB758D8AcE93146DB4ED286F2465eb24619",
+  "refinery": "0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5",
+  "beacon": "0xE7519Bd88Dea5689Dd22B8BE0850c259549447Af",
+  "game": "0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623",
+  "genesis": 1796754989,
+  "orbitSeconds": 60,
+  "deployedAt": "2026-12-08T18:31:38.833Z",
+  "anchorIndex": 0,
+  "operator": "0xFf06e6bdCBFEA958c2901C4fF41615Ff37B246e5"
+}

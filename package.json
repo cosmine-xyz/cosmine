@@ -1,0 +1,50 @@
+{
+  "name": "cosmine",
+  "version": "1.0.0",
+  "description": "Cosmine — On-chain asteroid mining protocol, web application, keeper service, and Solidity smart contracts for Elysium Mainnet.",
+  "homepage": "https://cosmine.xyz",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cosmine-xyz/cosmine.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cosmine-xyz/cosmine/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "cosmine",
+    "elysium",
+    "onchain-game",
+    "solidity",
+    "ethereum",
+    "web3",
+    "defi",
+    "mining"
+  ],
+  "scripts": {
+    "start": "node server/index.js",
+    "check": "node --check server/index.js && node --check server/keeper.js && node --check server/seo.js && node --check app/chain.js && node --test tests/seo.test.js tests/wallet.test.js",
+    "chain:init": "node server/chain-init.js",
+    "contracts:install": "cd contracts && npm install",
+    "contracts:compile": "cd contracts && npx hardhat compile",
+    "contracts:test": "cd contracts && npx hardhat test",
+    "testnet:mocks": "cd contracts && npx hardhat run scripts/00-testnet-mocks.js --network elysiumTestnet",
+    "testnet:buyback": "cd contracts && npx hardhat run scripts/01-deploy-buyback.js --network elysiumTestnet",
+    "testnet:core": "cd contracts && npx hardhat run scripts/02-deploy-core.js --network elysiumTestnet",
+    "testnet:operator": "cd contracts && npx hardhat run scripts/03-setup-operator.js --network elysiumTestnet",
+    "testnet:fund": "cd contracts && npx hardhat run scripts/04-fund-vault.js --network elysiumTestnet",
+    "deploy:buyback": "cd contracts && npx hardhat run scripts/01-deploy-buyback.js --network elysium",
+    "deploy:core": "cd contracts && npx hardhat run scripts/02-deploy-core.js --network elysium",
+    "setup:operator": "cd contracts && npx hardhat run scripts/03-setup-operator.js --network elysium",
+    "fund:vault": "cd contracts && npx hardhat run scripts/04-fund-vault.js --network elysium"
+  },
+  "dependencies": {
+    "dotenv": "16.6.1",
+    "viem": "2.58.8",
+    "ws": "8.23.1"
+  }
+}

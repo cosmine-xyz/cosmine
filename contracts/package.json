@@ -1,0 +1,25 @@
+{
+  "name": "contracts",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "hardhat test",
+    "compile": "hardhat compile",
+    "deploy:buyback": "hardhat run scripts/01-deploy-buyback.js --network elysium",
+    "deploy:core": "hardhat run scripts/02-deploy-core.js --network elysium",
+    "setup:operator": "hardhat run scripts/03-setup-operator.js --network elysium",
+    "fund:vault": "hardhat run scripts/04-fund-vault.js --network elysium",
+    "testnet:mocks": "hardhat run scripts/00-testnet-mocks.js --network elysiumTestnet"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "^5.1.0",
+    "dotenv": "^18.0.10",
+    "hardhat": "^2.30.0",
+    "solc": "0.8.24"
+  }
+}

@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- cosmine:seo:start -->
+<title>Cosmine | On-Chain Asteroid Mining on Elysium</title>
+<meta name="description" content="Mine the asteroid belt on Elysium with HYPE. Read the 32 by 32 sector map, drill beside rich ore veins in 60-second Orbits, earn COSM, and stake in the Refinery.">
+<meta name="application-name" content="Cosmine">
+<meta name="theme-color" content="#efefec">
+<meta name="robots" content="noindex, nofollow">
+<!-- cosmine:seo:end -->
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a quiet gallery tour that turns into a working mining console
+   IDEA a wireframe mine shaft through the asteroid belt; each wall panel is one rule of the game
+   PICTURE three.js grid tunnel with lit panels; at its end the 32x32 Sector map you actually mine
+   COLOUR black or chalk ground, grey grid, ore-hot orange accent, grade colours for ore
+   TYPE Inter Tight 600 display + JetBrains Mono for tiny instrument labels
+   LAYOUT title bottom-left, rail right, header top; app = map left, controls right, stacks under 900px */
+:root{color-scheme:light;--bg:#efefec;--ink:#111114;--mute:#55555b;--line:rgba(17,17,20,.18);--panel:rgba(246,246,243,.86);--accent:#ff4d2e;--chip:#111114;--chipink:#f4f4f1}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#050506;--ink:#f2f2f0;--mute:#a2a2aa;--line:rgba(242,242,240,.18);--panel:rgba(12,12,14,.82);--chip:#f2f2f0;--chipink:#111114}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#050506;--ink:#f2f2f0;--mute:#a2a2aa;--line:rgba(242,242,240,.18);--panel:rgba(12,12,14,.82);--chip:#f2f2f0;--chipink:#111114}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;letter-spacing:.02em}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+#track{height:calc(var(--n,10) * 100svh)}
+header{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px max(3vw,16px)}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:36px;height:36px;border-radius:50%;flex:none;transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}.brand:hover img{transform:rotate(-30deg)}
+.brand b{color:var(--ink);display:block;font-weight:700;font-size:15px;letter-spacing:-.01em}
+.brand span{color:var(--mute)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.pill{color:var(--ink);height:34px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px);display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.pill:hover{border-color:var(--ink)}
+.pill.solid{background:var(--chip);color:var(--chipink);border-color:var(--chip)}
+.pill sup{font-size:9px;color:var(--mute)}
+.round{width:34px;padding:0;justify-content:center}
+.social-x{width:44px;height:44px;padding:0;justify-content:center;text-decoration:none;flex:none}
+.social-x:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#hero{position:fixed;left:max(3vw,16px);bottom:max(4vh,20px);z-index:10;max-width:min(760px,88vw);pointer-events:none}
+#hero .count{color:var(--mute);margin-bottom:6px}
+.titles{position:relative;height:clamp(64px,10.5vw,138px)}
+.titles h1{color:var(--ink);position:absolute;left:0;bottom:0;margin:0;font-weight:600;font-size:clamp(48px,9.5vw,128px);line-height:.95;letter-spacing:-.045em;white-space:nowrap;transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1),filter .7s}
+.titles h1.out{opacity:0;transform:translateY(-.35em);filter:blur(8px)}
+.titles h1.pre{opacity:0;transform:translateY(.25em);filter:blur(8px)}
+.meta{display:flex;align-items:center;gap:8px;color:var(--mute);margin-top:10px}
+.meta i{width:7px;height:7px;border-radius:2px;background:var(--accent);display:inline-block}
+#lead{max-width:440px;margin:14px 0 0;font-size:17px;color:var(--ink);pointer-events:auto;transition:opacity .5s}
+#lead .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#rail{position:fixed;right:max(2vw,12px);top:50%;transform:translateY(-50%);z-index:10;display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+#rail a{display:block;height:1px;width:8px;background:var(--mute);opacity:.55;transition:width .4s,opacity .4s,background .4s}
+#rail a.on{width:26px;opacity:1;background:var(--ink)}
+#rail .lab{position:absolute;right:36px;white-space:nowrap;transition:top .5s cubic-bezier(.2,.8,.2,1)}
+#cursor{position:fixed;z-index:30;pointer-events:none;padding:5px 10px;border-radius:99px;background:var(--chip);color:var(--chipink);transform:translate(14px,-50%) scale(.8);opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap}
+#cursor.on{opacity:1;transform:translate(14px,-50%) scale(1)}
+#cursor i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:6px}
+#detail{position:fixed;inset:0;z-index:40;pointer-events:none}
+#detail.on{pointer-events:auto}
+#detail .veil{position:absolute;inset:0;background:var(--bg);opacity:0;transition:opacity .6s}
+#detail.on .veil{opacity:.72}
+#fly{position:fixed;object-fit:cover;border-radius:4px;transform-origin:center;transition:all .95s cubic-bezier(.2,.8,.15,1);box-shadow:0 30px 80px rgba(0,0,0,.25)}
+#card{position:fixed;right:max(4vw,16px);top:50%;transform:translateY(-46%);width:min(340px,86vw);opacity:0;transition:opacity .5s .35s,transform .7s .3s cubic-bezier(.2,.8,.2,1)}
+#detail.on #card{opacity:1;transform:translateY(-50%)}
+#card h2{color:var(--ink);margin:6px 0 2px;font-size:clamp(32px,3.6vw,46px);line-height:1;letter-spacing:-.035em;font-weight:600}
+#card .by{font-weight:600;margin-bottom:12px}
+#card p{margin:0 0 16px;color:var(--mute)}
+#card dl{margin:0 0 18px;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;border-top:1px solid var(--line);padding-top:12px}
+#card dt{color:var(--mute)}#card dd{margin:0;text-align:right;font-weight:600;font-size:13px}
+#close{position:fixed;top:18px;right:max(3vw,16px);z-index:41;opacity:0;transition:opacity .4s}
+#detail.on #close{opacity:1}
+#app{position:fixed;inset:0;z-index:15;overflow:auto;opacity:0;pointer-events:none;transition:opacity .8s}
+body.inapp #app{opacity:1;pointer-events:auto}
+#app{background:color-mix(in srgb,var(--bg) 95%,transparent)}
+body.inapp #hero,body.inapp #rail{opacity:0;pointer-events:none}
+#hero,#rail{transition:opacity .6s}
+.wrap{max-width:1240px;margin:0 auto;padding:84px max(3vw,16px) 40px}
+.apphead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:14px}
+.apphead h1{margin:0;font-size:clamp(32px,4vw,48px);letter-spacing:-.04em;line-height:1;font-weight:600}
+.demo{color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+.box{color:var(--ink);background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:10px;padding:16px}
+.box h3{margin:0 0 10px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.box h3 span{color:var(--mute);font-weight:400}
+#mapwrap{position:relative;aspect-ratio:1;width:100%}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+#tip{position:absolute;pointer-events:none;background:var(--chip);color:var(--chipink);padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.4;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:3}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;color:var(--mute);font-size:12px}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.side{display:grid;gap:14px}
+.orbit{display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:center}
+.ring{position:relative;width:96px;height:96px}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:28px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat small{display:block;color:var(--mute);font-size:12px}
+.stat b{font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.amt{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.amt input{width:110px;height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;padding:0 10px;font:600 16px "Inter Tight",sans-serif;color:var(--ink)}
+.amt .pill{height:40px}
+.sel{min-height:22px;color:var(--mute);font-size:13px;margin-bottom:12px}
+.big{width:100%;height:46px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:600;font-size:15px}
+.big:disabled{opacity:.4;cursor:not-allowed}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ghost{color:var(--ink);height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:500}
+.ghost:hover{border-color:var(--ink)}
+.results{display:grid;gap:4px;font-size:13px}
+.results div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:5px 0}
+.results div span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hist{width:100%;border-collapse:collapse;font-size:13px}
+.hist th,.hist td{color:var(--ink);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+.hist th{color:var(--mute)!important;font-weight:400}
+.hist td:nth-child(n+3),.hist th:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.badge{background:var(--accent);color:#fff;border-radius:4px;padding:1px 6px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin-bottom:14px;padding:12px 16px}
+.bar .pill{margin-left:auto}
+.steps{list-style:none;margin:0 0 14px;padding:12px 44px 12px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;position:relative}
+.steps li{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mute)}
+.steps li strong{color:var(--ink);font-weight:600}
+.steps li b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--chip);color:var(--chipink);display:grid;place-items:center;font-size:12px}
+.steps .x{position:absolute;top:8px;right:8px;width:32px;height:32px;border:0;background:none;color:var(--mute)}
+.steps.hide{display:none}
+.tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tools h3{margin:0}.tg{display:flex;gap:6px;flex-wrap:wrap}.tg label{cursor:pointer}.tg input{accent-color:var(--accent)}
+.hint{margin:10px 0 0;font-size:13px;color:var(--mute)}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:8px}
+.status i{width:8px;height:8px;border-radius:50%;background:#2fbf71}
+.status.closing i{background:var(--accent);animation:blink .6s infinite alternate}
+@keyframes blink{to{opacity:.25}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;margin-bottom:12px}
+.chips .empty{font-size:13px;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--ink);background:transparent}
+.chip em{font-style:normal;color:var(--mute)}
+.chip button{width:22px;height:22px;border-radius:50%;border:0;background:var(--line);color:var(--ink);font-size:11px;line-height:1}
+.lab{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+.sum{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0 0 12px;font-size:13px;padding-top:10px;border-top:1px solid var(--line)}
+.sum dt{color:var(--mute)}.sum dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.foot{margin-top:16px}
+.mbar{display:none}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mbar{display:flex;position:sticky;bottom:0;gap:12px;align-items:center;padding:10px 16px;background:var(--panel);backdrop-filter:blur(14px);border-top:1px solid var(--line)}.mbar span{flex:none;font-size:13px;color:var(--mute)}.mbar b{color:var(--ink);font-size:18px}.mbar .big{flex:1}}
+@media(max-width:600px){.steps{grid-template-columns:minmax(0,1fr)}.bar .pill{margin-left:0;width:100%;justify-content:center}}
+body.inapp header{background:var(--panel);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+body.inapp #indexBtn,body.inapp #launch{display:none}
+.apptop{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:99px;background:var(--panel);backdrop-filter:blur(14px);overflow-x:auto}
+.tabs button,.tabs a,.tablink{height:34px;padding:0 16px;border-radius:99px;border:0;background:none;color:var(--mute);font-weight:500;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;text-decoration:none}
+.tabs button.on,.tabs a.on{background:var(--chip);color:var(--chipink)}
+.tabs button:hover,.tabs a:hover,.tablink:hover{color:var(--ink)}
+.tabs button.on:hover,.tabs a.on:hover{color:var(--chipink)}
+.pane{display:none}.pane.on{display:block;animation:fade .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+.ph{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.ph h1{margin:0;font-size:clamp(32px,4vw,48px);letter-spacing:-.04em;line-height:1;font-weight:600}
+.sub{margin:8px 0 0;color:var(--mute)}
+.badge{background:var(--accent);color:#fff;border-radius:4px;padding:1px 6px;font-size:12px}
+.big.short{width:auto;padding:0 22px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:var(--ink)}
+.card small{display:block;color:var(--mute);font-size:12px;margin-bottom:4px}
+.card b{font-size:21px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.card b span{display:inline-block;white-space:nowrap;font-size:13px;font-weight:500;color:var(--mute);margin-left:4px}
+.card em{display:block;font-style:normal;color:var(--mute);font-size:12px;margin-top:4px}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:99px}
+.seg button{height:30px;padding:0 12px;border:0;border-radius:99px;background:none;color:var(--mute);font-size:13px;font-weight:500}
+.seg button.on{background:var(--chip);color:var(--chipink)}
+.seg.wide{display:flex;width:100%;margin-bottom:12px}.seg.wide button{flex:1}
+.pager{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:0}
+.lb td:last-child,.lb th:last-child{color:var(--mute)}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px;position:relative;overflow:hidden;padding-bottom:18px}
+.tbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line)}
+.tbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s linear}
+.row{display:flex;align-items:center;gap:8px;margin-bottom:10px}.between{justify-content:space-between}
+select{width:100%;height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 10px;font:16px "Inter Tight",sans-serif;margin-bottom:10px}
+select option{background:var(--bg);color:var(--ink)}
+.rw{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;min-height:46px}
+.rw span:first-child{color:var(--mute)}.rw b{font-variant-numeric:tabular-nums}
+.rw .pill{height:30px;font-size:12px}
+.mt{margin-top:16px!important}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.status i{width:8px;height:8px;border-radius:50%;background:#2fbf71}
+.status.closing i{background:var(--accent);animation:blink .6s infinite alternate}
+@keyframes blink{to{opacity:.25}}
+.steps{list-style:none;margin:0 0 14px;padding:12px 44px 12px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;position:relative}
+.steps li{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mute)}
+.steps li strong{color:var(--ink);font-weight:600}
+.steps li b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--chip);color:var(--chipink);display:grid;place-items:center;font-size:12px}
+.steps .x{position:absolute;top:8px;right:8px;width:32px;height:32px;border:0;background:none;color:var(--mute)}
+.steps.hide{display:none}
+.tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tools h3{margin:0}.tg{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tg label{cursor:pointer;height:30px;font-size:12px}.tg input{accent-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:32px;margin-bottom:10px}
+.chips .empty{font-size:13px;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--ink)}
+.chip em{font-style:normal;color:var(--mute)}
+.chip button{width:22px;height:22px;border-radius:50%;border:0;background:var(--line);color:var(--ink);font-size:11px;line-height:1}
+.lab{display:block;font-size:12px;color:var(--mute);margin:0 0 4px}
+p.lab{margin:0 0 10px}
+.sum{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0 0 12px;font-size:13px;padding-top:10px;border-top:1px solid var(--line)}
+.sum dt{color:var(--mute)}.sum dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#manualBox .pill{margin-bottom:12px}
+.foot{margin-top:16px}
+.mbar,.bnav{display:none}
+.amt .round{width:40px;padding:0;justify-content:center}
+@media(max-width:900px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs{display:none}
+.bnav{display:flex;position:sticky;bottom:0;background:var(--panel);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:2}.bnav button{flex:1;height:52px;border:0;background:none;color:var(--mute);font-weight:500}.bnav button.on{color:var(--ink);box-shadow:inset 0 2px 0 var(--accent)}
+body.tab-mine .mbar{display:flex;position:sticky;bottom:52px;gap:12px;align-items:center;padding:10px 16px;background:var(--panel);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:2}.mbar span{flex:none;font-size:13px;color:var(--mute)}.mbar b{color:var(--ink);font-size:18px}.mbar .big{flex:1}
+body.inapp #toast{bottom:130px}}
+@media(max-width:600px){.steps{grid-template-columns:minmax(0,1fr)}.apptop .nav .mono{display:none}}
+.orbitbar{display:grid;grid-template-columns:auto minmax(0,1.6fr) repeat(5,minmax(0,1fr));gap:16px;align-items:center;margin-bottom:14px}
+.orbitbar .ring{width:84px;height:84px}
+.orbitbar .ring b{font-size:24px}
+.ob-main .status{margin-top:6px;font-size:14px}
+.cnt{min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;display:none;place-items:center;padding:0 5px}
+.cnt.on{display:inline-grid}
+.two.tight{gap:6px;margin:0 0 12px}.two.tight .pill{margin:0;justify-content:center}
+.compbar{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.compbar i{display:block;height:100%;transition:width .6s}
+.log{display:grid;gap:2px;max-height:420px;overflow:auto;font-size:13px}
+.log div{display:grid;grid-template-columns:70px 1fr auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.log span:first-child{color:var(--mute);font-variant-numeric:tabular-nums}
+.log span:last-child{color:var(--mute);white-space:nowrap}
+.comms{position:fixed;top:72px;left:0;bottom:0;width:min(380px,100vw);z-index:16;display:flex;flex-direction:column;background:var(--panel);backdrop-filter:blur(18px);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+body.comms-open .comms{transform:none}
+body:not(.inapp) .comms{display:none}
+@media(min-width:1400px){body.comms-open #app .wrap{margin-left:max(400px,calc((100vw - 1240px)/2));margin-right:auto}}
+.ch-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ch-head b{display:block;font-size:15px}
+.ch-list{flex:1;overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.msg{font-size:14px;line-height:1.45}
+.msg .who{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin-bottom:2px}
+.msg .who b{color:var(--ink);font-weight:600}
+.msg .av{width:16px;height:16px;border-radius:50%;flex:none}
+.msg .tag{font-size:10px;padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+.msg .txt{overflow-wrap:anywhere}
+.msg.mine .txt{color:var(--ink)}
+.evt{font-size:12px;color:var(--mute);display:flex;gap:8px;align-items:center;padding:4px 0}
+.evt i{width:6px;height:6px;border-radius:2px;flex:none}
+.coord{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;border:1px solid var(--accent);color:var(--accent);background:transparent;font:600 12px "JetBrains Mono",monospace;margin:0 1px;cursor:pointer}
+.coord:hover{background:var(--accent);color:#fff}
+.ch-id{padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ch-id .pill{height:30px;font-size:12px}
+.ch-form{display:flex;gap:8px;padding:0 16px 16px}
+.ch-form input{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 12px;font:16px "Inter Tight",sans-serif}
+.ch-form .pill{height:42px}
+.ch-form input:disabled,.ch-form button:disabled{opacity:.45}
+@media(max-width:1100px){.orbitbar{grid-template-columns:auto minmax(0,1fr) repeat(3,minmax(0,1fr))}.orbitbar .stat:nth-of-type(n+4){display:none}}
+@media(max-width:900px){.comms{top:64px;bottom:52px;width:100vw}.orbitbar{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}.orbitbar .stat:nth-of-type(n+2){display:none}}
+#map{cursor:pointer}
+.zoom{display:flex;align-items:center;gap:4px}.zoom .round{width:32px;height:32px;padding:0;justify-content:center;font-size:16px}.zoom .pill{height:32px}.zoom .mono{min-width:30px;text-align:center;color:var(--mute)}
+.insp{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;min-height:64px}
+.insp .lab{margin:0}
+.ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ihead b{font-size:16px;margin-right:8px}
+.ichip{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.iact{display:flex;gap:6px;flex-wrap:wrap}.iact .pill{height:32px;font-size:13px}
+.pbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-bottom:10px;background:var(--line)}
+.pbar i{display:block;height:100%}
+.irow{display:grid;grid-template-columns:96px 1fr;gap:10px;font-size:13px;padding:3px 0}
+.irow span:first-child{color:var(--mute)}.irow b{font-weight:500}
+.heat{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;margin-right:4px;color:#fff}
+.heat.hot{background:#ff4d2e}.heat.warm{background:rgba(255,77,46,.5)}.heat.cold{background:var(--mute)}
+.legend2{display:grid;gap:8px;margin-top:12px;font-size:12px;color:var(--mute)}
+.legend2>div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.legend2 .lg-h{font-weight:600;color:var(--ink);min-width:72px}
+.legend2 b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.legend2 em{font-style:normal;color:var(--ink);font-weight:500}
+.lg.hid{background:var(--line)}.lg.hot{background:radial-gradient(#ff4d2e 38%,var(--line) 42%)}.lg.warm{background:radial-gradient(rgba(255,77,46,.6) 24%,var(--line) 28%)}.lg.pick{border:2px dashed #ff4d2e}.lg.drill{border:2px solid #ff4d2e;background:radial-gradient(#ff4d2e 30%,transparent 34%)}.lg.scan{border:1.5px dashed var(--ink);background:rgba(47,107,255,.5)}.lg.col{color:#ff4d2e;font-size:10px;line-height:12px;text-align:center;background:var(--line)}
+@media(max-width:600px){.tools .tg{width:100%;justify-content:space-between}.irow{grid-template-columns:80px 1fr}}
+.coin{width:1.05em;height:1.05em;border-radius:50%;vertical-align:-.18em;margin-right:5px;display:inline-block}
+.tabs .coin{margin-right:6px}
+.cosmhead{display:flex;gap:16px;align-items:center}.coinbig{width:72px;height:72px;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--line);animation:spin 18s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.utils{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.util{display:flex;flex-direction:column}.util h3{margin:10px 0 6px;font-size:15px}.util p{margin:0 0 12px;color:var(--mute);font-size:13px;flex:1}
+.un{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:13px}
+.ustat{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:8px;font-size:13px}.ustat span{color:var(--mute)}
+.docs{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}
+.dnav{position:sticky;top:16px;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel)}
+.dnav a{color:var(--mute);text-decoration:none;font-size:13px;padding:6px 10px;border-radius:6px}.dnav a:hover,.dnav a.on{color:var(--ink);background:var(--line)}
+.dbody{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 24px 24px;max-width:780px}
+.dbody section{padding-top:16px;scroll-margin-top:16px}.dbody h2{font-size:22px;letter-spacing:-.02em;margin:8px 0 8px}.dbody p,.dbody li{color:var(--ink);font-size:15px;line-height:1.6;opacity:.9}.dbody code{font-family:"JetBrains Mono",monospace;font-size:13px;background:var(--line);padding:1px 5px;border-radius:4px}
+.dbody table{margin:8px 0}
+.mdocs{display:none}
+body.inapp #docsBtn{display:none}
+.card b{font-size:clamp(17px,1.45vw,21px)}
+.live .demo-only{display:none!important}
+.wsel{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.5)}
+.wsel .box{width:min(360px,90vw);display:grid;gap:8px}.wsel button.opt{display:flex;align-items:center;gap:10px;height:48px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);padding:0 12px;font-weight:600}.wsel button.opt img{width:24px;height:24px;border-radius:6px}
+@media(max-width:1100px){.utils{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.docs{grid-template-columns:minmax(0,1fr)}.dnav{position:static;flex-direction:row;overflow-x:auto}.dnav a{white-space:nowrap}.mdocs{display:inline-flex}.cosmhead{align-items:flex-start}.coinbig{width:52px;height:52px}}
+@media(max-width:900px){#commsBtn{display:none}}
+@media(max-width:600px){#indexBtn{display:none}.utils{grid-template-columns:minmax(0,1fr)}.dbody{padding:4px 16px 16px}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:50;background:var(--chip);color:var(--chipink);padding:10px 16px;border-radius:99px;font-size:13px;opacity:0;transition:all .4s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#idx{position:fixed;top:64px;right:max(3vw,16px);z-index:25;background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:10px;padding:8px;display:none;min-width:220px}
+#idx.on{display:block}
+#idx button{color:var(--ink);display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:8px 10px;border-radius:6px;text-align:left}
+#idx button:hover{background:var(--line)}
+#idx button span{color:var(--mute)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:900px){.grid,.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.brand span{display:none}#rail{display:none}#card{top:auto;bottom:20px;transform:none;left:16px;right:16px;width:auto}#detail.on #card{transform:none}.hide-s{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="live">
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="track"></div>
+
+<header>
+  <div class="brand"><img src="assets/logo.png" alt="" width="36" height="36"><div><b>COSMINE</b><span class="mono">Asteroid mining · Elysium 99901</span></div></div>
+  <nav class="nav">
+    <a class="pill social-x" href="https://x.com/cosmine_xyz" target="_blank" rel="noopener noreferrer" aria-label="Cosmine on X (@cosmine_xyz), opens in a new tab" title="Follow @cosmine_xyz on X"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.64 7.584H.472l8.6-9.833L0 1.154h7.594l5.243 6.932 6.064-6.933ZM17.61 20.644h2.039L6.486 3.24H4.298L17.61 20.644Z"/></svg></a>
+    <button class="pill round" id="theme" aria-label="Switch light or dark theme"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor"/><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg></button>
+    <button class="pill" id="docsBtn">Docs</button>
+    <button class="pill" id="indexBtn">Index <sup id="idxN">10</sup></button>
+    <button class="pill solid" id="launch">Start mining</button>
+  </nav>
+</header>
+<div id="idx" role="menu"></div>
+
+<section id="hero" aria-live="polite">
+  <div class="count mono" id="count">01 / 10</div>
+  <div class="titles" id="titles"><h1>Cosmine</h1></div>
+  <div class="meta mono"><i></i><span id="tag">Mining protocol · Elysium</span></div>
+  <div id="lead">
+    Mine the asteroid belt on-chain with HYPE. Read the map, drill beside rich veins, earn COSM.
+    <div class="row"><button class="pill solid" id="leadGo">Enter Sector 1</button><span class="pill mono" style="pointer-events:none">Scroll to explore</span></div>
+  </div>
+</section>
+<nav id="rail" aria-label="Sections"></nav>
+<div id="cursor" class="mono"><i></i><span>Open</span></div>
+
+<div id="detail" aria-hidden="true">
+  <div class="veil"></div>
+  <img id="fly" alt="">
+  <div id="card">
+    <div class="meta mono"><i></i><span id="dTag"></span></div>
+    <h2 id="dTitle"></h2>
+    <div class="by" id="dBy"></div>
+    <p id="dDesc"></p>
+    <dl id="dRows"></dl>
+    <button class="pill solid" id="dGo">Try it in the app →</button>
+  </div>
+  <button class="pill round" id="close" aria-label="Close">✕</button>
+</div>
+
+<main id="app" aria-label="Cosmine app">
+  <div class="wrap">
+    <div class="apptop">
+      <nav class="tabs" role="tablist" aria-label="App pages">
+        <a role="tab" href="/belt" data-tab="belt">The Belt</a>
+        <a role="tab" href="/observatory" data-tab="observatory">Observatory</a>
+        <a role="tab" href="/refinery" data-tab="refinery">Refinery</a>
+        <a role="tab" href="/cosm" data-tab="cosm"><img class="coin" src="assets/logo.png" alt="">COSM</a>
+        <a role="tab" href="/docs" data-tab="docs">Docs</a>
+      </nav>
+      <div class="nav"><button class="pill" id="back">Tour</button><button class="pill mdocs" data-tab="docs">Docs</button><button class="pill" id="commsBtn">Comms <span class="cnt" id="commsCnt"></span></button><button class="pill solid" id="wallet">Connect wallet</button></div>
+    </div>
+
+    <!-- THE BELT -->
+    <section class="pane" data-pane="belt">
+      <div class="orbitbar box">
+        <div class="ring"><svg width="84" height="84" viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--line)" stroke-width="5"/><circle id="arc" cx="48" cy="48" r="42" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="0"/></svg><b id="secs">20</b></div>
+        <div class="ob-main"><div class="mono demo">Sector 1 · <span id="orbitNo">Orbit #1284</span> <span class="badge demo-only">Demo</span></div><div class="status" id="status"><i></i><span>Orbit open · deploy before it closes</span></div></div>
+        <div class="stat"><small>Orbit pot</small><b id="pot">0 HYPE</b></div>
+        <div class="stat"><small>Your HYPE in</small><b id="posTot">0 HYPE</b></div>
+        <div class="stat"><small>Miners</small><b id="miners">0</b></div>
+        <div class="stat"><small>Nebula Pot</small><b id="neb">0 HYPE</b></div>
+        <div class="stat"><small>Explored</small><b id="explored">0%</b></div>
+      </div>
+      <ol class="steps box" id="steps">
+        <li><b>1</b><span><strong>Read the map</strong>: warm tiles sit next to rich veins</span></li>
+        <li><b>2</b><span><strong>Pick asteroids</strong> by hand, or let Autopilot pick</span></li>
+        <li><b>3</b><span><strong>Deploy HYPE</strong> before the ring runs out</span></li>
+        <li><b>4</b><span><strong>Talk in Comms</strong>: tag a tile like @12,8</span></li>
+        <button class="x" id="hideSteps" aria-label="Hide guide">✕</button>
+      </ol>
+      <div class="grid">
+        <div class="box">
+          <div class="tools"><h3>Sector map</h3><div class="tg"><div class="seg" id="lens" aria-label="Map view"><button class="on" data-l="odds">Odds</button><button data-l="crowd">Crowds</button><button data-l="ore">Ore only</button></div><div class="zoom"><button class="pill round" id="zOut" aria-label="Zoom out">−</button><span class="mono" id="zLvl">1×</span><button class="pill round" id="zIn" aria-label="Zoom in">+</button><button class="pill" id="zFit">Fit</button></div></div></div>
+          <div id="mapwrap"><canvas id="map" aria-label="Asteroid map. Click a hidden asteroid to pick it."></canvas></div>
+          <div class="insp" id="insp"><p class="lab">Hover or tap an asteroid to inspect it. Click to pick it.</p></div>
+          <div class="legend2" id="legend"></div>
+        </div>
+        <div class="side">
+          <div class="box">
+            <div class="seg wide" id="mode"><button class="on" data-m="manual">Hand-pick</button><button data-m="auto">Autopilot</button></div>
+            <div class="row between"><span class="lab">Wallet</span><b id="bal">10 HYPE</b></div>
+            <div id="manualBox">
+              <div class="row between"><span class="lab">Your picks</span><span id="selCount" class="lab">0 / 16</span></div>
+              <div class="chips" id="chips"></div>
+              <div class="two tight"><button class="pill" id="auto">Suggest 5 best</button><button class="pill" id="share">Share pick in Comms</button></div>
+            </div>
+            <div id="autoBox" hidden>
+              <span class="lab">Asteroids per Orbit</span>
+              <div class="seg wide" id="autoN"><button data-n="3">3</button><button class="on" data-n="5">5</button><button data-n="8">8</button><button data-n="12">12</button></div>
+              <label class="lab" for="strat">Route</label>
+              <select id="strat"><option value="best">Follow rich veins, avoid crowds</option><option value="spread">Prospect: spread across the map</option><option value="random">Wildcat: random hidden tiles</option></select>
+              <p class="lab">Autopilot deploys at the start of every Orbit until you stop it or run out of HYPE.</p>
+            </div>
+            <span class="lab">HYPE per asteroid</span>
+            <div class="amt"><input id="amt" inputmode="decimal" value="0.1" aria-label="HYPE per asteroid"><button class="pill" data-a="0.01">0.01</button><button class="pill" data-a="0.05">0.05</button><button class="pill" data-a="0.1">0.1</button><button class="pill" data-a="0.5">0.5</button><button class="pill" data-a="split">Split wallet</button></div>
+            <dl class="sum"><dt>Total</dt><dd id="sCost">0 HYPE</dd><dt>Avg expected multiplier</dt><dd id="sExp">—</dd><dt>Highest collapse risk</dt><dd id="sRisk">—</dd></dl>
+            <button class="big" id="drill" disabled>Pick asteroids first</button>
+            <div class="two"><button class="ghost" id="scan">Scan · <img class="coin" src="assets/logo.png" alt=""><span id="scanPrice">500</span></button><button class="ghost" id="clear">Clear picks</button></div>
+          </div>
+          <div class="box">
+            <h3>Cargo hold <span>claim anytime</span></h3>
+            <div class="rw"><span><img class="coin" src="assets/logo.png" alt="">COSM mined</span><b id="cC">0</b><button class="pill" data-claim="c">Claim</button></div>
+            <div class="rw"><span>HYPE won</span><b id="cH">0</b><button class="pill" data-claim="h">Claim</button></div>
+            <div class="rw"><span><img class="coin" src="assets/logo.png" alt="">COSM in wallet</span><b id="cosmBal">5,000</b><span></span></div>
+          </div>
+          <div class="box">
+            <h3>Last Orbit <span id="lastNo">—</span></h3>
+            <div class="results" id="results"><div><span>No results yet.</span><span></span></div></div>
+            <h3 class="mt">Your drills this Orbit</h3>
+            <div class="results" id="pos"><div><span>Nothing deployed yet.</span><span></span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OBSERVATORY -->
+    <section class="pane" data-pane="observatory">
+      <div class="ph"><div><h1>Observatory</h1><p class="sub">What Sector 1 has revealed so far, who is mining it, and how the token supply moves. <span class="badge demo-only">Demo data</span></p></div><button class="big short" data-go="belt">Go mine →</button></div>
+      <div class="box">
+        <div class="tools"><h3>Sector 1 composition</h3><span class="lab" id="compNote"></span></div>
+        <div class="compbar" id="compBar"></div>
+        <div class="legend" id="compLegend"></div>
+      </div>
+      <div class="cards" id="ovCards"></div>
+      <div class="grid2">
+        <div class="box">
+          <h3>Top miners this Sector <span>by COSM mined</span></h3>
+          <table class="hist"><thead><tr><th>#</th><th>Miner</th><th>Best find</th><th>COSM</th></tr></thead><tbody id="top"></tbody></table>
+        </div>
+        <div class="box">
+          <h3>Orbit log</h3>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REFINERY -->
+    <section class="pane" data-pane="refinery">
+      <div class="ph"><div><h1>Refinery</h1><p class="sub">Lock COSM in the Refinery to earn 1% of every HYPE deployed, and watch buybacks refill the Reward Vault.</p></div></div>
+      <div class="cards" id="stCards"></div>
+      <div class="grid2">
+        <div class="box">
+          <div class="seg wide" id="stMode"><button class="on" data-s="stake">Lock COSM</button><button data-s="unstake">Release</button></div>
+          <label class="lab" for="stAmt"><img class="coin" src="assets/logo.png" alt="">Amount (COSM)</label>
+          <div class="amt"><input id="stAmt" inputmode="decimal" value="1000"><button class="pill" data-st="25">25%</button><button class="pill" data-st="50">50%</button><button class="pill" data-st="100">All</button></div>
+          <p class="lab" id="stNote">Available: 5,000 COSM</p>
+          <button class="big" id="stGo">Lock COSM</button>
+          <div class="rw mt"><span>Locked</span><b id="stk">0</b><span></span></div>
+          <div class="rw"><span>HYPE refined</span><b id="yld">0</b><button class="pill" data-claim="y">Claim</button></div>
+          <div class="rw"><span>Releasing</span><b id="stPend">—</b><span></span></div>
+          <p class="lab">Release takes 3 days. Rewards stop on the released part.</p>
+        </div>
+        <div class="box">
+          <h3>Vault refills <span>1% of HYPE deployed + Montra creator fees</span></h3>
+          <div class="scroll"><table class="hist"><thead><tr><th>Orbit</th><th>HYPE spent</th><th>COSM bought</th><th>Vault after</th></tr></thead><tbody id="bb"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+    <!-- COSM -->
+    <section class="pane" data-pane="cosm">
+      <div class="ph"><div class="cosmhead"><img class="coinbig" src="assets/logo.png" alt="COSM coin"><div><h1>COSM</h1><p class="sub">The Cosmine token. Fixed supply of 1,000,000,000, launched on Montra. It cannot be minted: every mining reward comes from the Reward Vault, which buybacks keep refilling.</p></div></div><div class="nav"><button class="pill" id="copyCa">Copy contract</button><a class="pill solid" id="tradeLink" href="#" target="_blank" rel="noopener">Trade on Montra ↗</a></div></div>
+      <div class="cards" id="cosmCards"></div>
+      <div class="utils">
+        <div class="box util"><b class="un">1</b><h3>Earn it by mining</h3><p>Every Orbit, 0.0005% of the Reward Vault is mined out. 90% goes to that Orbit's miners by weight (HYPE × grade multiplier), 10% into the Nebula Pot.</p><div class="ustat"><span>This Orbit</span><b id="uEmit">—</b></div></div>
+        <div class="box util"><b class="un">2</b><h3>Burn it to Scan</h3><p>Pay COSM to reveal one asteroid before anyone else and drill it alone for 2 Orbits. Scan COSM is burned forever.</p><div class="ustat"><span>Burned so far</span><b id="uBurn">—</b></div></div>
+        <div class="box util"><b class="un">3</b><h3>Lock it in the Refinery</h3><p>Locked COSM earns 1% of every HYPE deployed in the game, paid in HYPE. Releasing takes 3 days.</p><div class="ustat"><span>Locked</span><b id="uLock">—</b></div></div>
+        <div class="box util"><b class="un">4</b><h3>Backed by buybacks</h3><p>1% of all HYPE deployed plus the Montra creator fees buy COSM on the market and send it to the Reward Vault.</p><div class="ustat"><span>Bought back</span><b id="uBuy">—</b></div></div>
+      </div>
+      <div class="grid2">
+        <div class="box">
+          <h3>Your COSM</h3>
+          <div class="rw"><span>In wallet</span><b id="yWallet">0</b><span></span></div>
+          <div class="rw"><span>Mined, not claimed</span><b id="yMined">0</b><button class="pill" data-claim="c">Claim</button></div>
+          <div class="rw"><span>Locked in Refinery</span><b id="yLocked">0</b><button class="pill" data-go="refinery">Refinery</button></div>
+        </div>
+        <div class="box">
+          <h3>Where the supply sits</h3>
+          <div class="compbar" id="supBar"></div>
+          <div class="legend" id="supLegend"></div>
+        </div>
+      </div>
+      <div class="box">
+        <h3>Token details</h3>
+        <div class="rw"><span>Name / symbol</span><b>Cosmine · COSM</b><span></span></div>
+        <div class="rw"><span>Supply</span><b>1,000,000,000 (fixed, 18 decimals)</b><span></span></div>
+        <div class="rw"><span>Network</span><b>Elysium (chain 99901)</b><span></span></div>
+        <div class="rw"><span>Contract</span><b class="mono" id="caTxt"><a href="https://elysium.kinetiq.xyz/explorer/address/0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821" target="_blank" rel="noopener noreferrer">0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821</a></b><span></span></div>
+        <div class="rw"><span>Launchpad</span><b>Montra · Uniswap v4 pool paired with HYPE</b><span></span></div>
+        <div class="rw"><span>Mint / owner / tax</span><b>None: the token has no owner keys</b><span></span></div>
+      </div>
+    </section>
+
+    <!-- DOCS -->
+    <section class="pane" data-pane="docs">
+      <div class="ph"><div><h1>Docs</h1><p class="sub">Everything you need to mine the Belt, from your first Drill to how randomness is verified.</p></div></div>
+      <div class="docs">
+        <nav class="dnav" id="dnav"><a href="#d-start">Getting started</a><a href="#d-orbit">How an Orbit works</a><a href="#d-grades">Grades &amp; multipliers</a><a href="#d-odds">Reading the map</a><a href="#d-scan">Scan</a><a href="#d-collapse">Collapse</a><a href="#d-nebula">Nebula Pot</a><a href="#d-fees">Fees</a><a href="#d-cosm">COSM token</a><a href="#d-refinery">Refinery</a><a href="#d-random">Randomness</a><a href="#d-comms">Comms</a><a href="#d-contracts">Contracts</a><a href="#d-risks">Risks</a><a href="#d-faq">FAQ</a></nav>
+        <article class="dbody">
+          <section id="d-start"><h2>Getting started</h2><ol><li>Install a wallet such as MetaMask or Rabby and add the Elysium network (chain 99901). The app offers to add it for you when you connect.</li><li>Bridge HYPE from HyperEVM to Elysium. HYPE pays for gas and is what you mine with.</li><li>Open <b>The Belt</b>, press <b>Connect wallet</b>, pick a few hidden asteroids and press <b>Deploy</b> before the ring runs out.</li><li>When the Orbit settles, your HYPE and COSM appear in the <b>Cargo hold</b>. Claim them whenever you like.</li></ol></section>
+          <section id="d-orbit"><h2>How an Orbit works</h2><p>An Orbit is a 60-second round. During the Orbit you deploy HYPE on hidden asteroids of the current Sector (a 32×32 map, 1,024 asteroids). You can pick up to 16 asteroids per Orbit, minimum 0.001 HYPE each, and many miners can share one asteroid.</p><p>When the Orbit closes, every asteroid that was drilled reveals its grade. 97% of the HYPE deployed is split between all miners of that Orbit by <b>weight = HYPE × grade multiplier</b>. Miners also share the Orbit's COSM emission by the same weight. Mined asteroids stay revealed on the map for everyone.</p><p>A Sector ends when 90% of it is revealed or after 7 days, and a fresh map starts.</p></section>
+          <section id="d-grades"><h2>Grades &amp; multipliers</h2><div class="scroll"><table class="hist"><thead><tr><th>Grade</th><th>Base chance</th><th>Multiplier</th></tr></thead><tbody><tr><td>Void</td><td>35%</td><td>×0</td></tr><tr><td>Rock</td><td>30%</td><td>×0.25</td></tr><tr><td>Iron</td><td>20%</td><td>×1</td></tr><tr><td>Cobalt</td><td>10%</td><td>×2</td></tr><tr><td>Platinum</td><td>4%</td><td>×5</td></tr><tr><td>Stellarite</td><td>1%</td><td>×15</td></tr></tbody></table></div></section>
+          <section id="d-odds"><h2>Reading the map</h2><p>Grades are not decided until an asteroid is drilled, so nobody, the team included, knows the map in advance. What you can read is the neighbourhood: when a grade is rolled, the game looks at the revealed neighbours (8 around it). The chance to roll one grade higher is 15% × the neighbours' average grade, up to 75%. If 3 or more neighbours are revealed and all are Void, there is a 50% chance to roll one grade lower.</p><p>The <b>Odds</b> view marks hidden asteroids with a dot: big dot = hot (expected multiplier ×1.4 or more), small dot = warm (×1.0 or more). Hover or tap any asteroid to see the exact odds of each grade in the inspector.</p></section>
+          <section id="d-scan"><h2>Scan</h2><p>Pay COSM (500 at launch) to reveal one hidden asteroid at the end of the Orbit without mining it. You then hold exclusive drilling rights for the next 2 Orbits. Scan COSM is burned. If the Orbit is voided, or someone mines that asteroid in the same Orbit, your COSM is refunded.</p></section>
+          <section id="d-collapse"><h2>Collapse</h2><p>Crowding is risky. Each drilled asteroid collapses with a chance of 2% × (miners on it − 1), capped at 20%. A solo miner never collapses. When an asteroid collapses its HYPE goes into the Nebula Pot and it pays nothing that Orbit. The <b>Crowds</b> view and the inspector show the risk before you deploy.</p></section>
+          <section id="d-nebula"><h2>Nebula Pot</h2><p>A shared jackpot fed by a 0.5% fee, HYPE from collapsed asteroids, Orbits where every asteroid was Void, and 10% of COSM emission. Every Orbit with miners has a 1 in 500 chance to pay out the whole pot to that Orbit's miners by weight. Hitting Stellarite triggers a <b>Stellarite Strike</b>: 20% of the HYPE pot goes straight to that asteroid's miners.</p></section>
+          <section id="d-fees"><h2>Fees</h2><p>3% of valid deposits each Orbit, capped at 5% in the contract: 1% buys COSM for the Reward Vault, 1% goes to Refinery lockers, 0.5% to the treasury, 0.5% to the Nebula Pot. Nothing else is taken. Deposits on an asteroid that an earlier Orbit already mined are refunded in full, without fees.</p></section>
+          <section id="d-cosm"><h2>COSM token</h2><p>COSM has a fixed supply of 1,000,000,000 and was launched on Montra, so it has no mint function and no owner keys. Mining rewards come from the Reward Vault, which emits 0.0005% of its balance per Orbit and has no withdraw function. Buybacks (1% of deposits plus Montra creator fees) refill it. COSM is used to Scan (burned) and to lock in the Refinery for HYPE yield. See the COSM page for live numbers.</p></section>
+          <section id="d-refinery"><h2>Refinery</h2><p>Lock COSM to earn a share of 1% of all HYPE deployed, proportional to your share of locked COSM. Claim HYPE at any time. Releasing COSM takes 3 days and the released part stops earning.</p></section>
+          <section id="d-random"><h2>Randomness &amp; verification</h2><p>Each Orbit's random number comes from an operator hash chain committed before the game started, mixed with the hash of the block in which the Orbit was closed. The operator cannot change values after committing, and nobody knows the block hash while deposits are open. If the operator fails to reveal within 10 minutes, anyone can void the Orbit: every deposit is refunded in full and 10 HYPE of the operator's bond goes to the Nebula Pot. Every reveal and grade roll is public and can be recomputed from on-chain data.</p></section>
+          <section id="d-comms"><h2>Comms</h2><p>The public Sector chat on the left. Reading is open to everyone. To post, connect your wallet and sign a one-time message (it costs no gas). Your wallet address is your name, so nobody can post as you. Type <code>@x,y</code> to tag an asteroid; others can click it to jump to that tile.</p></section>
+          <section id="d-contracts"><h2>Contracts</h2><div id="dContracts"><div class="scroll"><table class="hist"><tbody><tr><td>COSM token</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821" target="_blank" rel="noopener noreferrer">0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821</a></td></tr><tr><td>CosmineGame</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623" target="_blank" rel="noopener noreferrer">0x6A6c42bA4f4F1E24a82A102eCDA3Bed00E2A0623</a></td></tr><tr><td>RewardVault</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x23cFceB758D8AcE93146DB4ED286F2465eb24619" target="_blank" rel="noopener noreferrer">0x23cFceB758D8AcE93146DB4ED286F2465eb24619</a></td></tr><tr><td>CosmRefinery</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5" target="_blank" rel="noopener noreferrer">0x7832C7b68B836880Ba1a8528E547BbBAD662c9a5</a></td></tr><tr><td>RandomBeacon</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0xE7519Bd88Dea5689Dd22B8BE0850c259549447Af" target="_blank" rel="noopener noreferrer">0xE7519Bd88Dea5689Dd22B8BE0850c259549447Af</a></td></tr><tr><td>BuybackEngine</td><td class="mono"><a href="https://elysium.kinetiq.xyz/explorer/address/0xfbFcB5bF38F562900fdD541cF00373F0e0a64Da8" target="_blank" rel="noopener noreferrer">0xfbFcB5bF38F562900fdD541cF00373F0e0a64Da8</a></td></tr></tbody></table></div></div><p>The owner can only change parameters inside hard caps (fees ≤ 5%, emission ≤ 0.002% per Orbit, Scan price 50–5,000 COSM) and pause new deposits. Claims and refunds can never be paused, and no function can move player funds anywhere but back to players.</p></section>
+          <section id="d-risks"><h2>Risks</h2><ul><li>HYPE you deploy can be lost: Void asteroids and collapses pay nothing.</li><li>COSM's price is set by the market and can fall.</li><li>Smart contracts can have bugs even after review. Only deploy what you can afford to lose.</li></ul></section>
+          <section id="d-faq"><h2>FAQ</h2><p><b>Do I need COSM to play?</b> No. You mine with HYPE; COSM is only needed to Scan.</p><p><b>When can I claim?</b> Anytime after the Orbit settles, usually seconds after it closes. Unclaimed rewards never expire.</p><p><b>What does Autopilot do?</b> It picks asteroids for you at the start of every Orbit using the route you chose. Your wallet asks you to confirm each Orbit's transaction.</p><p><b>Why was my deposit refunded?</b> The asteroid was mined by the previous Orbit before yours settled, or the Orbit was voided.</p></section>
+        </article>
+      </div>
+    </section>
+    <p class="mono demo foot demo-only">Demo mode: simulated miners and data, contracts not deployed yet. Orbits run 20 seconds here instead of 60. COSM contract: not launched.</p>
+  </div>
+
+  <aside class="comms" id="comms" aria-label="Comms chat">
+    <div class="ch-head"><div><b>Comms</b><span class="lab" id="chState">Sector 1 channel</span></div><button class="pill round" id="commsClose" aria-label="Close Comms">✕</button></div>
+    <div class="ch-list" id="chList" aria-live="polite"></div>
+    <div class="ch-id" id="chId"></div>
+    <form class="ch-form" id="chForm"><input id="chIn" maxlength="240" placeholder="Message the Sector… tag a tile like @12,8" autocomplete="off" aria-label="Message"><button class="pill solid" id="chSend">Send</button></form>
+  </aside>
+
+  <div class="mbar"><span><b id="msecs">20</b>s</span><button class="big" id="drill2" disabled>Deploy</button></div>
+  <nav class="bnav"><button data-tab="belt">Belt</button><button data-tab="observatory">Stats</button><button data-tab="refinery">Refinery</button><button data-tab="cosm">COSM</button><button id="commsBtn2">Comms</button></nav>
+</main>
+
+
+<div id="toast" role="status"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="abi.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), root=document.documentElement;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=(n,d=3)=>Number(n).toLocaleString('en-US',{maximumFractionDigits:d});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)};
+
+/* ---------- game model (same rules as the spec) ---------- */
+const G=32, MULT=[0,.25,1,2,5,15], BASE=[.35,.30,.20,.10,.04,.01];
+const NAMES=['Void','Rock','Iron','Cobalt','Platinum','Stellarite'];
+const GC=['#3a3a42','#8d9099','#d9772f','#2f6bff','#dfe2ea','#39f0c8'];
+const tiles=Array.from({length:G*G},()=>({s:0,g:0,ex:0}));
+const nbrs=i=>{const x=i%G,y=i/G|0,o=[];for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<G&&Y<G){const t=tiles[Y*G+X];if(t.s)o.push(t.s===3?0:t.g)}}return o};
+function dist(i){let p=BASE.slice();const nb=nbrs(i);if(nb.length){const s=nb.reduce((a,b)=>a+b,0)/nb.length,up=Math.min(.15*s,.75),q=[0,0,0,0,0,0];p.forEach((v,g)=>{q[Math.min(5,g+1)]+=v*up;q[g]+=v*(1-up)});p=q;if(nb.length>=3&&nb.every(v=>!v)){const r=[0,0,0,0,0,0];p.forEach((v,g)=>{r[Math.max(0,g-1)]+=v*.5;r[g]+=v*.5});p=r}}return p}
+const sample=i=>{const p=dist(i);let u=Math.random(),g=0;while(g<5&&u>=p[g]){u-=p[g];g++}return g};
+const expM=i=>dist(i).reduce((a,v,g)=>a+v*MULT[g],0);
+const LIVE_DEFAULT=document.body.classList.contains('live');
+// seed a believable half-explored sector with natural veins (demo mode only)
+if(!LIVE_DEFAULT){for(let k=0,last=-1;k<230;k++){let i;if(last>=0&&Math.random()<.62){const n=[-1,1,-G,G,-G-1,G+1].map(d=>last+d).filter(j=>j>=0&&j<G*G&&!tiles[j].s);i=n.length?n[Math.random()*n.length|0]:-1}else i=-1;if(i<0){do i=Math.random()*G*G|0;while(tiles[i].s)}const g=sample(i);tiles[i]={s:Math.random()<.04?3:2,g,ex:0};if(tiles[i].s===3)tiles[i].g=0;last=g>=2?i:last}}
+
+const S=LIVE_DEFAULT?{hype:0,cosm:0,staked:0,cH:0,cC:0,yld:0,neb:0,vault:0,totalSupply:1e9,orbit:1,len:60,t:60,sel:new Set(),scan:-1,deps:[],hist:[],last:null,addr:null}:{hype:10,cosm:5000,staked:0,cH:0,cC:0,yld:0,neb:42.7,vault:120e6,totalSupply:1e9,orbit:1284,len:20,t:20,sel:new Set(),scan:-1,deps:[],hist:[],last:null,addr:null};
+const ORBIT_T=()=>S.t;
+
+/* ---------- sections ---------- */
+const SEC=[
+ {t:'Cosmine',tag:'Mining protocol · Elysium',tex:'nebula',at:'R',by:'On-chain asteroid mining',d:'Players mine the asteroid belt with HYPE, compete for the yield of every 60-second Orbit, and earn COSM.',rows:[['Network','Elysium 99901'],['Token','COSM'],['Round','60-second Orbit']]},
+ {t:'Drill',tag:'Deploy HYPE on asteroids',tex:'rock',at:'L',by:'Dig alongside other miners',d:'Deploy HYPE on hidden asteroids. When the Orbit ends their grade is revealed and the pot is split by HYPE × grade multiplier.',rows:[['Minimum','0.001 HYPE'],['Per Orbit','up to 16 asteroids'],['Returned to miners','97%']]},
+ {t:'Veins',tag:'Grades follow their neighbours',tex:'veins',at:'F',by:'Where skill comes in',d:'Nobody knows the map in advance. An asteroid next to a rich vein has up to a 75% chance to roll one grade higher.',rows:[['Upgrade chance','15% × neighbour average'],['Void neighbours','50% downgrade'],['Stellarite','15× multiplier']]},
+ {t:'Scan',tag:'Pay in COSM, 100% burned',tex:'scan',at:'R',by:'Look before you dig',d:'Reveal one asteroid without mining it, then hold exclusive drilling rights for 2 Orbits.',rows:[['Starting price','500 COSM'],['Exclusive rights','2 Orbits'],['COSM','burned']]},
+ {t:'Collapse',tag:'The crowding penalty',tex:'shards',at:'C',by:'Don’t follow the herd',d:'The more miners on one asteroid, the higher its chance to collapse. Collapsed HYPE flows into the Nebula Pot.',rows:[['Chance','2% × (miners − 1)'],['Cap','20%'],['Solo miner','always safe']]},
+ {t:'Nebula Pot',tag:'The shared jackpot',tex:'well',at:'F',by:'A pot that keeps growing',d:'Fed by a 0.5% fee, collapsed HYPE, and all-Void Orbits. A Stellarite Strike takes 20% of the pot.',rows:[['Payout chance','1 in 500 Orbits'],['Stellarite Strike','20% of pot'],['COSM side','10% of emission']]},
+ {t:'COSM',tag:'Fixed 1B supply · Montra',tex:'coin',at:'L',by:'Backed by real revenue',d:'COSM cannot be minted. Rewards come from a Reward Vault refilled by buybacks funded by game fees and Montra creator fees.',rows:[['Emission','0.0005% of Vault / Orbit'],['Buyback','1% HYPE + creator fees'],['Vault','no withdraw function']]},
+ {t:'Stake',tag:'Real yield in HYPE',tex:'stack',at:'R',by:'A cut of every Drill',d:'Stake COSM to receive 1% of all HYPE deployed in the game, paid in HYPE.',rows:[['Share','1% of Drills'],['Cooldown','3 days'],['Claim','anytime']]},
+ {t:'Verify',tag:'Hash chain + blockhash',tex:'hash',at:'L',by:'Every result can be recomputed',d:'Each Orbit’s randomness comes from an operator hash chain committed up front, mixed with the closing blockhash. An operator who withholds a reveal loses bond.',rows:[['Reveal deadline','10 minutes'],['Operator bond','1,000 HYPE'],['Missed reveal','100% refund']]},
+ {t:'Sector 1',tag:'Enter the asteroid belt',tex:'map',at:'E',by:'The app starts right here',d:'The end of the tunnel is the live Sector map. Step in and start drilling.',rows:[['Map','32 × 32'],['Explored','live'],['Mode','live']],app:true}
+];
+const N=SEC.length;root.style.setProperty('--n',N);$('#idxN').textContent=N;
+
+/* ---------- procedural textures ---------- */
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const TW=640,TH=420;
+const TEX={
+ nebula(c){c.fillStyle='#07070a';c.fillRect(0,0,TW,TH);c.globalCompositeOperation='lighter';['#ff4d2e','#ff9a3c','#2fd6c0','#3a5bff','#ff4d2e'].forEach(col=>{const x=rnd()*TW,y=rnd()*TH,r=140+rnd()*220,g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col+'cc');g.addColorStop(1,col+'00');c.fillStyle=g;c.fillRect(0,0,TW,TH)});for(let i=0;i<260;i++){c.fillStyle=`rgba(255,255,255,${rnd()*.8})`;c.fillRect(rnd()*TW,rnd()*TH,1.4,1.4)}},
+ rock(c){const g0=c.createLinearGradient(0,0,0,TH);g0.addColorStop(0,'#141418');g0.addColorStop(1,'#050506');c.fillStyle=g0;c.fillRect(0,0,TW,TH);const cx=TW/2,cy=TH/2,R=150;c.beginPath();for(let a=0;a<=64;a++){const t=a/64*Math.PI*2,r=R*(.82+.18*Math.sin(t*3+1)+.06*Math.sin(t*9))*(1+.05*rnd());c.lineTo(cx+Math.cos(t)*r*1.25,cy+Math.sin(t)*r)}const g=c.createRadialGradient(cx-70,cy-60,10,cx,cy,R*1.4);g.addColorStop(0,'#b5aea6');g.addColorStop(.45,'#5b5550');g.addColorStop(1,'#151312');c.fillStyle=g;c.fill();for(let i=0;i<14;i++){const x=cx+(rnd()-.5)*300,y=cy+(rnd()-.5)*200,r=6+rnd()*22;c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.arc(x,y,r,0,7);c.fill();c.strokeStyle='rgba(255,255,255,.12)';c.beginPath();c.arc(x-1,y-1,r,3.6,5.6);c.stroke()}for(let i=0;i<26;i++){c.fillStyle=rnd()<.5?'#ff6a2a':'#39f0c8';c.globalAlpha=.6+rnd()*.4;c.fillRect(cx+(rnd()-.5)*260,cy+(rnd()-.5)*170,3,3)}c.globalAlpha=1},
+ veins(c){c.fillStyle='#030606';c.fillRect(0,0,TW,TH);for(let k=0;k<18;k++){const y0=k*TH/17,ph=rnd()*6;c.strokeStyle=`rgba(57,240,200,${.5+rnd()*.5})`;c.lineWidth=4+rnd()*8;c.beginPath();for(let x=-10;x<=TW+10;x+=8){const y=y0+Math.sin(x/60+ph)*14+Math.sin(x/23+k)*6;x<0?c.moveTo(x,y):c.lineTo(x,y)}c.stroke()}},
+ scan(c){c.fillStyle='#05080a';c.fillRect(0,0,TW,TH);const cx=TW/2,cy=TH/2;c.strokeStyle='rgba(57,240,200,.35)';for(let r=30;r<420;r+=34){c.beginPath();c.arc(cx,cy,r,0,7);c.stroke()}const g=c.createConicGradient?c.createConicGradient(-.6,cx,cy):null;if(g){g.addColorStop(0,'rgba(57,240,200,.55)');g.addColorStop(.12,'rgba(57,240,200,0)');g.addColorStop(1,'rgba(57,240,200,0)');c.fillStyle=g;c.fillRect(0,0,TW,TH)}for(let i=0;i<9;i++){c.fillStyle=i===3?'#ff4d2e':'#39f0c8';c.beginPath();c.arc(cx+(rnd()-.5)*480,cy+(rnd()-.5)*320,i===3?7:4,0,7);c.fill()}},
+ shards(c){const g=c.createLinearGradient(0,0,TW,TH);g.addColorStop(0,'#2a0904');g.addColorStop(1,'#080303');c.fillStyle=g;c.fillRect(0,0,TW,TH);for(let i=0;i<70;i++){const x=rnd()*TW,y=rnd()*TH,s=20+rnd()*90;c.fillStyle=`hsla(${8+rnd()*30},95%,${40+rnd()*25}%,${.35+rnd()*.6})`;c.beginPath();c.moveTo(x,y);c.lineTo(x+s*(rnd()-.2),y+s*rnd());c.lineTo(x-s*rnd(),y+s*(rnd()-.3));c.fill()}},
+ well(c){const cx=TW/2,cy=TH*.55;for(let r=520;r>4;r-=14){c.fillStyle=(r/14|0)%2?'#111':'#f2f2f0';c.beginPath();for(let a=0;a<=90;a++){const t=a/90*Math.PI*2,rr=r*(1+.08*Math.sin(t*3+r/40));c.lineTo(cx+Math.cos(t)*rr*1.3,cy+Math.sin(t)*rr*.75)}c.fill()}},
+ coin(c){const g=c.createLinearGradient(0,0,TW,TH);g.addColorStop(0,'#ff4d2e');g.addColorStop(1,'#2a0b05');c.fillStyle=g;c.fillRect(0,0,TW,TH);c.strokeStyle='rgba(255,255,255,.55)';for(let r=40;r<180;r+=18){c.beginPath();c.arc(TW/2,TH/2,r,0,7);c.stroke()}c.fillStyle='#fff';c.font='700 92px "Inter Tight",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('COSM',TW/2,TH/2+4)},
+ stack(c){c.fillStyle='#0d0d10';c.fillRect(0,0,TW,TH);for(let i=0;i<12;i++){const w=60+i*44,g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#ff4d2e');g.addColorStop(1,'#ffb36b');c.fillStyle=g;c.fillRect(40,TH-40-i*30,w,22)}},
+ hash(c){c.fillStyle='#f2f2ee';c.fillRect(0,0,TW,TH);c.font='500 15px "JetBrains Mono",monospace';const hx='0123456789abcdef';for(let y=0;y<22;y++){let s='0x';for(let i=0;i<60;i++)s+=hx[rnd()*16|0];c.fillStyle=y===9?'#ff4d2e':'rgba(17,17,20,.7)';if(y===9){c.fillStyle='rgba(255,77,46,.14)';c.fillRect(0,y*19+6,TW,19);c.fillStyle='#ff4d2e'}c.fillText(s,16,y*19+20)}},
+ map(c){c.fillStyle='#07070a';c.fillRect(0,0,TW,TH);const cs=TH/G,ox=(TW-TH)/2;tiles.forEach((t,i)=>{const x=ox+(i%G)*cs,y=(i/G|0)*cs;if(t.s){c.fillStyle=GC[t.g];c.fillRect(x+1,y+1,cs-2,cs-2)}else{c.strokeStyle='rgba(255,255,255,.12)';c.strokeRect(x+.5,y+.5,cs-1,cs-1)}})}
+};
+const imgCache={},users={};
+const ART=['nebula','rock','veins','scan','shards','well','coin','stack','hash'];
+const artSrc=k=>'assets/'+k+'.jpg?v=cosmine-art-20261202';
+function loadArt(){ART.forEach(k=>{const im=new Image();im.onload=()=>{const c=texCanvas(k),x=c.getContext('2d'),r=Math.max(TW/im.width,TH/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(TW-w)/2,(TH-h)/2,w,h);loaded.add(k);(users[k]||[]).forEach(t=>t.needsUpdate=true);k==='coin'||k==='hash'?artDone.add(k):0};im.src=artSrc(k)})}
+const artDone=new Set(),loaded=new Set();
+function texCanvas(k){if(imgCache[k])return imgCache[k];const cv=document.createElement('canvas');cv.width=TW;cv.height=TH;TEX[k](cv.getContext('2d'));return imgCache[k]=cv}
+
+/* ---------- three.js tunnel ---------- */
+const cv=$('#gl'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.1,200);
+const D=24,W2=7,H2=4.4,LEN=N*D+18;
+const lines=[];
+for(let z=8;z>-LEN;z-=2){lines.push(-W2,-H2,z,W2,-H2,z, W2,-H2,z,W2,H2,z, W2,H2,z,-W2,H2,z, -W2,H2,z,-W2,-H2,z)}
+for(let y=-H2;y<=H2+.01;y+=H2/3){lines.push(-W2,y,8,-W2,y,-LEN, W2,y,8,W2,y,-LEN)}
+for(let x=-W2;x<=W2+.01;x+=W2/4){lines.push(x,-H2,8,x,-H2,-LEN, x,H2,8,x,H2,-LEN)}
+const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
+const lm=new THREE.LineBasicMaterial({transparent:true,opacity:.42});scene.add(new THREE.LineSegments(lg,lm));
+scene.fog=new THREE.Fog(0,6,62);
+const panels=[];
+function addPanel(key,at,z,w,h,sec,off){const tex=new THREE.CanvasTexture(texCanvas(key));(users[key]=users[key]||[]).push(tex);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));off=off||0;
+ if(at==='L'){m.position.set(-W2+.02,off,z);m.rotation.y=Math.PI/2}else if(at==='R'){m.position.set(W2-.02,off,z);m.rotation.y=-Math.PI/2}else if(at==='F'){m.position.set(off,-H2+.02,z);m.rotation.x=-Math.PI/2}else if(at==='C'){m.position.set(off,H2-.02,z);m.rotation.x=Math.PI/2}else{m.position.set(0,0,z)}
+ m.userData={sec,key,w,h,at};scene.add(m);if(sec>=0)panels.push(m);return m}
+const deco=['nebula','veins','shards','scan','stack','rock','coin'];
+SEC.forEach((s,i)=>{const z=-i*D-12;
+ if(s.at==='E')addPanel(s.tex,'E',-(N-1)*D-16,9.5,6.2,i);else addPanel(s.tex,s.at,z,s.at==='F'||s.at==='C'?6.4:7,s.at==='F'||s.at==='C'?4.2:4.6,i,s.at==='F'||s.at==='C'?(i%2?-2:2):0);
+ if(i<N-1){const a=['C','L','F','R'].filter(p=>p!==s.at);addPanel(deco[i%deco.length],a[i%3],z-9,2.6,1.7,-1,a[i%3]==='L'||a[i%3]==='R'?1.6:(i%2?2.5:-2.5));addPanel(deco[(i+3)%deco.length],a[(i+1)%3],z+4,1.8,1.2,-1,a[(i+1)%3]==='L'||a[(i+1)%3]==='R'?-1.8:(i%2?-3:3))}
+});
+function isDark(){const t=root.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function applyTheme(){const d=isDark(),bg=new THREE.Color(d?0x050506:0xefefec);scene.background=bg;scene.fog.color=bg;lm.color.set(d?0xb8b8c0:0x4a4a52);lm.opacity=d?.36:.38;drawMap()}
+new MutationObserver(applyTheme).observe(root,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+$('#theme').onclick=()=>{root.dataset.theme=isDark()?'light':'dark'};
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<600?78:62;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+
+/* ---------- scroll, rail, titles ---------- */
+const rail=$('#rail');rail.innerHTML=SEC.map((s,i)=>`<a href="#" data-i="${i}" aria-label="${s.t}"></a>`).join('')+'<span class="lab mono" id="rlab"></span>';
+const idx=$('#idx');idx.innerHTML=SEC.map((s,i)=>`<button data-i="${i}"><b>${s.t}</b><span class="mono">${String(i+1).padStart(2,'0')}</span></button>`).join('');
+const maxS=()=>document.documentElement.scrollHeight-innerHeight;
+const goSec=i=>{scrollTo({top:i/(N-1)*maxS(),behavior:reduce?'auto':'smooth'})};
+rail.onclick=e=>{const a=e.target.closest('a');if(a){e.preventDefault();goSec(+a.dataset.i)}};
+idx.onclick=e=>{const b=e.target.closest('button');if(b){idx.classList.remove('on');if(document.body.classList.contains('inapp'))leaveApp();goSec(+b.dataset.i)}};
+$('#indexBtn').onclick=()=>idx.classList.toggle('on');
+let cur=-1;
+function setSec(i){if(i===cur)return;cur=i;const s=SEC[i],box=$('#titles'),old=box.querySelector('h1:not(.out)');if(old){old.classList.add('out');setTimeout(()=>old.remove(),800)}const h=document.createElement('h1');h.className='pre';h.textContent=s.t;box.appendChild(h);requestAnimationFrame(()=>requestAnimationFrame(()=>h.classList.remove('pre')));
+ $('#count').textContent=`${String(i+1).padStart(2,'0')} / ${N}`;$('#tag').textContent=s.tag;$('#lead').style.opacity=i===0||s.app?1:0;$('#lead').style.pointerEvents=i===0||s.app?'auto':'none';
+ rail.querySelectorAll('a').forEach((a,k)=>a.classList.toggle('on',k===i));const a=rail.querySelectorAll('a')[i],l=$('#rlab');l.textContent=s.t;l.style.top=(a.offsetTop-7)+'px'}
+let camZ=0,tz=0,mx=0,my=0,rx=0,ry=0,inApp=false;
+function onScroll(){const p=maxS()>0?scrollY/maxS():0;tz=-p*(N-1)*D;setSec(Math.round(p*(N-1)))}
+addEventListener('scroll',onScroll,{passive:true});
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;hover(e)});
+
+/* ---------- hover + click panels ---------- */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let hot=null;
+function hover(e){if(inApp||detailOpen){$('#cursor').classList.remove('on');return}ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);const hit=ray.intersectObjects(panels)[0];hot=hit&&hit.distance<40?hit.object:null;const c=$('#cursor');c.style.left=e.clientX+'px';c.style.top=e.clientY+'px';c.classList.toggle('on',!!hot);document.body.style.cursor=hot?'pointer':'';if(hot)c.querySelector('span').textContent='Open · '+SEC[hot.userData.sec].t}
+cv.addEventListener('click',e=>{hover(e);if(hot)openDetail(hot)});
+let detailOpen=false,flyFrom=null;
+function screenRect(m){const{w,h}=m.userData,pts=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>new THREE.Vector3(x,y,0).applyMatrix4(m.matrixWorld).project(cam));const xs=pts.map(p=>(p.x+1)/2*innerWidth),ys=pts.map(p=>(1-p.y)/2*innerHeight);return{l:Math.min(...xs),t:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)}}
+function openDetail(m){const s=SEC[m.userData.sec],f=$('#fly');detailOpen=true;$('#cursor').classList.remove('on');document.body.style.cursor='';
+ $('#dTag').textContent=s.tag;$('#dTitle').textContent=s.t;$('#dBy').textContent=s.by;$('#dDesc').textContent=s.d;
+ $('#dRows').innerHTML=s.rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+ f.alt=s.t+' — Cosmine artwork';f.src=loaded.has(m.userData.key)?artSrc(m.userData.key):texCanvas(m.userData.key).toDataURL('image/jpeg',.9);const r=flyFrom=screenRect(m),tilt=m.userData.at==='L'?'perspective(900px) rotateY(55deg)':m.userData.at==='R'?'perspective(900px) rotateY(-55deg)':m.userData.at==='F'?'perspective(900px) rotateX(55deg)':m.userData.at==='C'?'perspective(900px) rotateX(-55deg)':'none';
+ f.style.transition='none';Object.assign(f.style,{left:r.l+'px',top:r.t+'px',width:r.w+'px',height:r.h+'px',transform:tilt,opacity:1});f.dataset.tilt=tilt;f.offsetWidth;f.style.transition='';
+ const mob=innerWidth<600,tw=mob?innerWidth-32:Math.min(innerWidth*.5,760),th=tw*TH/TW;Object.assign(f.style,{left:(mob?16:Math.max(innerWidth*.06,16))+'px',top:(mob?90:(innerHeight-th)/2)+'px',width:tw+'px',height:th+'px',transform:'none'});
+ const d=$('#detail');d.classList.add('on');d.setAttribute('aria-hidden','false');$('#close').focus({preventScroll:true});$('#dGo').style.display='inline-flex'}
+function closeDetail(){if(!detailOpen)return;const f=$('#fly'),r=flyFrom;Object.assign(f.style,{left:r.l+'px',top:r.t+'px',width:r.w+'px',height:r.h+'px',transform:f.dataset.tilt,opacity:0});const d=$('#detail');d.classList.remove('on');d.setAttribute('aria-hidden','true');detailOpen=false}
+$('#close').onclick=closeDetail;$('#detail .veil').onclick=closeDetail;
+$('#dGo').onclick=()=>{closeDetail();enterApp('belt')};
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeDetail();idx.classList.remove('on')}});
+
+/* ---------- app mode ---------- */
+function enterApp(tab){inApp=true;document.body.classList.add('inapp');document.body.style.overflow='hidden';setTab(typeof tab==='string'?tab:'belt')}
+function leaveApp(){inApp=false;document.body.classList.remove('inapp');document.body.style.overflow='';history.replaceState(null,'','/');window.__cosSeo?.updateMetadata('/')}
+$('#launch').onclick=$('#leadGo').onclick=()=>enterApp('belt');$('#back').onclick=leaveApp;
+
+/* ---------- render loop ---------- */
+const clock=new THREE.Clock();
+(function loop(){requestAnimationFrame(loop);const t=clock.getElapsedTime();const target=inApp?-(N-1)*D-4:tz;camZ+=(target-camZ)*(reduce?1:.07);rx+=(-my*.12-rx)*.05;ry+=(-mx*.18-ry)*.05;cam.position.set(reduce?0:Math.sin(t*.3)*.15,reduce?0:Math.cos(t*.25)*.1,camZ+4);cam.rotation.set(rx,ry,0);R.render(scene,cam)})();
+
+/* ---------- map ---------- */
+const mc=$('#map');let hov=-1,focus=-1,lens='odds',Z=1,VX=0,VY=0,drag=null;
+const PAD=20;
+$('#legend').innerHTML='<div><span class="lg-h">Ore grade</span>'+NAMES.map((n,g)=>`<span><b style="background:${GC[g]}"></b>${n} <em>×${MULT[g]}</em></span>`).join('')+'</div><div><span class="lg-h">Map</span><span><b class="lg hid"></b>Hidden</span><span><b class="lg hot"></b>Hot odds</span><span><b class="lg warm"></b>Warm odds</span><span><b class="lg pick"></b>Your pick</span><span><b class="lg drill"></b>Your drill</span><span><b class="lg scan"></b>Scanned</span><span><b class="lg col">✕</b>Collapsed</span></div>';
+const geo=()=>{const W=mc.clientWidth,base=(W-PAD)/G,cs=base*Z,max=Math.max(0,cs*G-(W-PAD));VX=Math.min(Math.max(0,VX),max);VY=Math.min(Math.max(0,VY),max);return{W,cs}};
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function drawMap(){if(!mc.clientWidth)return;const dpr=Math.min(devicePixelRatio,2),{W,cs}=geo();mc.width=mc.height=W*dpr;const c=mc.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ const dk=isDark(),ink=dk?'#f2f2f0':'#111114',mute=dk?'#a2a2aa':'#55555b',hidF=dk?'rgba(242,242,240,.07)':'rgba(17,17,20,.07)',AC='#ff4d2e';
+ const crowd={},mine={};S.deps.forEach(d=>{(crowd[d.i]=crowd[d.i]||new Set()).add(d.who);if(d.who==='you')mine[d.i]=(mine[d.i]||0)+d.a});
+ const gap=Math.max(1,cs*.09),rad=cs*.22,step=cs>=34?1:cs>=18?2:4;
+ c.font='10px "JetBrains Mono",monospace';c.fillStyle=mute;c.textAlign='center';c.textBaseline='middle';
+ for(let k=0;k<G;k+=step){const x=PAD+(k+.5)*cs-VX,y=PAD+(k+.5)*cs-VY;if(x>PAD&&x<W)c.fillText(k,x,PAD/2);if(y>PAD&&y<W)c.fillText(k,PAD/2,y)}
+ c.save();c.beginPath();c.rect(PAD,PAD,W-PAD,W-PAD);c.clip();
+ tiles.forEach((t,i)=>{const x=PAD+(i%G)*cs-VX+gap/2,y=PAD+(i/G|0)*cs-VY+gap/2,s=cs-gap;if(x+s<PAD||y+s<PAD||x>W||y>W)return;
+  const n=crowd[i]?crowd[i].size:0;
+  if(t.s===2){c.fillStyle=GC[t.g];rr(c,x,y,s,s,rad);c.fill()}
+  else if(t.s===1){c.globalAlpha=.6;c.fillStyle=GC[t.g];rr(c,x,y,s,s,rad);c.fill();c.globalAlpha=1;c.setLineDash([3,2]);c.strokeStyle=ink;c.lineWidth=1.2;rr(c,x+1,y+1,s-2,s-2,rad);c.stroke();c.setLineDash([])}
+  else if(t.s===3){c.fillStyle=hidF;rr(c,x,y,s,s,rad);c.fill();c.strokeStyle=AC;c.lineWidth=Math.max(1,cs*.07);const m=s*.28;c.beginPath();c.moveTo(x+m,y+m);c.lineTo(x+s-m,y+s-m);c.moveTo(x+s-m,y+m);c.lineTo(x+m,y+s-m);c.stroke()}
+  else{c.fillStyle=hidF;rr(c,x,y,s,s,rad);c.fill();
+   if(lens==='odds'&&!S.sel.has(i)){const e=expM(i);if(e>=1.0){c.fillStyle=e>=1.4?'#ff4d2e':'rgba(255,77,46,.5)';c.beginPath();c.arc(x+s/2,y+s/2,Math.max(1.6,s*(e>=1.4?.2:.12)),0,7);c.fill()}}
+   if(lens==='crowd'&&n){c.fillStyle=n>=6?'rgba(255,77,46,.75)':n>=3?'rgba(255,170,40,.65)':'rgba(47,191,113,.6)';rr(c,x,y,s,s,rad);c.fill()}}
+  if(n&&(lens==='crowd'||n>=2)){if(cs>=16){c.font=`600 ${Math.min(12,cs*.42)}px "Inter Tight",sans-serif`;c.fillStyle=lens==='crowd'?'#fff':ink;if(lens!=='crowd'){c.fillStyle=dk?'rgba(0,0,0,.6)':'rgba(255,255,255,.85)';const bw=Math.min(14,cs*.5);rr(c,x+s-bw,y,bw,bw,bw/2);c.fill();c.fillStyle=ink;c.fillText(n,x+s-bw/2,y+bw/2+.5)}else c.fillText(n,x+s/2,y+s/2+.5)}else{c.fillStyle=ink;c.beginPath();c.arc(x+s-2,y+2,1.5,0,7);c.fill()}}
+  if(mine[i]){c.strokeStyle=AC;c.lineWidth=2;rr(c,x+1,y+1,s-2,s-2,rad);c.stroke();c.fillStyle=AC;c.beginPath();c.arc(x+s/2,y+s/2,Math.max(2,s*.17),0,7);c.fill()}
+  if(S.sel.has(i)||S.scan===i){c.strokeStyle=AC;c.lineWidth=2;c.setLineDash([Math.max(2,s*.18),Math.max(2,s*.12)]);rr(c,x+1,y+1,s-2,s-2,rad);c.stroke();c.setLineDash([])}
+  if(i===hov||i===focus){c.strokeStyle=ink;c.lineWidth=i===hov?1.6:1;rr(c,x-1,y-1,s+2,s+2,rad+1);c.stroke()}c.lineWidth=1});
+ if(S.flash&&Date.now()<S.flash.until){const i=S.flash.i,x=PAD+(i%G+.5)*cs-VX,y=PAD+((i/G|0)+.5)*cs-VY,k=(Date.now()/600)%1;c.strokeStyle=AC;c.lineWidth=2;c.globalAlpha=1-k;c.beginPath();c.arc(x,y,cs*(.7+k*2.2),0,7);c.stroke();c.globalAlpha=1;c.lineWidth=1}
+ c.restore();$('#zLvl').textContent=Z.toFixed(Z%1?1:0)+'×'}
+const cellAt=e=>{const r=mc.getBoundingClientRect(),{cs}=geo(),px=e.clientX-r.left-PAD+VX,py=e.clientY-r.top-PAD+VY;if(e.clientX-r.left<PAD||e.clientY-r.top<PAD)return -1;const x=px/cs|0,y=py/cs|0;return x>=0&&y>=0&&x<G&&y<G?y*G+x:-1};
+function zoomAt(nz,cx,cy){const{W}=geo(),old=Z;Z=Math.min(4,Math.max(1,nz));const base=(W-PAD)/G;const wx=(cx-PAD+VX)/(base*old),wy=(cy-PAD+VY)/(base*old);VX=wx*base*Z-(cx-PAD);VY=wy*base*Z-(cy-PAD);drawMap()}
+$('#zIn').onclick=()=>{const W=mc.clientWidth;zoomAt(Z+.75,W/2,W/2)};$('#zOut').onclick=()=>{const W=mc.clientWidth;zoomAt(Z-.75,W/2,W/2)};$('#zFit').onclick=()=>{Z=1;VX=VY=0;drawMap()};
+mc.addEventListener('wheel',e=>{e.preventDefault();const r=mc.getBoundingClientRect();zoomAt(Z*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+mc.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:VX,vy:VY,moved:false};mc.setPointerCapture(e.pointerId)});
+mc.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>6&&Z>1){drag.moved=true;VX=drag.vx-dx;VY=drag.vy-dy;mc.style.cursor='grabbing';drawMap();return}}if(e.pointerType!=='mouse')return;const i=cellAt(e);if(i!==hov){hov=i;if(i>=0)inspect(i);drawMap()}});
+mc.addEventListener('pointerup',e=>{const d=drag;drag=null;mc.style.cursor='';if(d&&d.moved)return;const i=cellAt(e);if(i<0)return;focus=i;togglePick(i,true);inspect(i)});
+mc.addEventListener('pointerleave',()=>{hov=-1;if(focus>=0)inspect(focus);drawMap()});
+function togglePick(i,fromMap){const t=tiles[i];if(t.s===2||t.s===3){if(fromMap)return;return toast('This asteroid is already mined out.')}if(t.s===1&&t.ex>0&&!t.mine)return toast('Still exclusive to its scanner.');if(S.sel.has(i))S.sel.delete(i);else{if(S.sel.size>=16)return toast('Max 16 picks per Orbit.');S.sel.add(i)}ui()}
+document.querySelectorAll('#lens [data-l]').forEach(b=>b.onclick=()=>{lens=b.dataset.l;document.querySelectorAll('#lens [data-l]').forEach(x=>x.classList.toggle('on',x===b));drawMap()});
+function inspect(i){const box=$('#insp');if(i<0){box.innerHTML='<p class="lab">Hover or tap an asteroid to inspect it.</p>';return}focus=i;const t=tiles[i],x=i%G,y=i/G|0,p=dist(i),e=expM(i),crowd=crowdMap(),n=crowd[i]?crowd[i].size:0,nb=nbrs(i),rich=nb.filter(g=>g>=3).length,voids=nb.filter(g=>g===0).length,picked=S.sel.has(i);
+ const status=t.s===2?`Mined · ${NAMES[t.g]}`:t.s===3?'Collapsed':t.s===1?`Scanned · ${NAMES[t.g]}${t.ex?` · exclusive ${t.ex} Orbit${t.ex>1?'s':''}`:''}`:'Hidden';
+ const heat=e>=1.4?['Hot','hot']:e>=1?['Warm','warm']:['Cold','cold'];
+ let body;if(t.s===2||t.s===3)body=`<p class="lab">${t.s===2?`Paid ×${MULT[t.g]} to its miners. Its grade now lifts the odds of hidden neighbours.`:'Too many miners piled in. Its HYPE went to the Nebula Pot.'}</p>`;
+ else body=`<div class="pbar">${p.map((v,g)=>`<i style="width:${v*100}%;background:${GC[g]}" title="${NAMES[g]} ${(v*100).toFixed(1)}%"></i>`).join('')}</div>
+  <div class="irow"><span>Odds</span><b><span class="heat ${heat[1]}">${heat[0]}</span> ×${e.toFixed(2)} expected · Platinum+ ${((p[4]+p[5])*100).toFixed(1)}%</b></div>
+  <div class="irow"><span>Neighbours</span><b>${nb.length?`${rich} rich, ${voids} void of ${nb.length} revealed`:'none revealed yet'}</b></div>
+  <div class="irow"><span>Miners now</span><b>${n} · collapse risk if you join ${Math.min(20,2*(n+(crowd[i]&&crowd[i].has('you')?0:1)-1))}%</b></div>`;
+ box.innerHTML=`<div class="ihead"><div><b>Asteroid ${x},${y}</b><span class="ichip">${status}</span></div><div class="iact">${t.s===0||t.s===1?`<button class="pill ${picked?'':'solid'}" data-ia="pick">${picked?'Remove pick':'Pick'}</button>`:''}${t.s===0?'<button class="pill" data-ia="scan">Scan</button>':''}<button class="pill" data-ia="tag">Tag in Comms</button></div></div>${body}`}
+$('#insp').onclick=e=>{const b=e.target.closest('[data-ia]');if(!b||focus<0)return;const a=b.dataset.ia,i=focus;if(a==='pick')togglePick(i);else if(a==='scan'){S.sel.clear();S.sel.add(i);$('#scan').click()}else{openComms();const v=$('#chIn').value;$('#chIn').value=(v+(v&&!v.endsWith(' ')?' ':'')+'@'+(i%G)+','+(i/G|0)+' ').slice(0,240);$('#chIn').focus()}inspect(i);drawMap()};
+new ResizeObserver(drawMap).observe($('#mapwrap'));
+
+
+/* ---------- app: tabs ---------- */
+let CH=null; // set by chain.js when config.json has contract addresses (live mode)
+let tab='belt';
+function setTab(t){tab=t;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===t));document.body.classList.toggle('tab-mine',t==='belt');history.replaceState(null,'','/'+t);window.__cosSeo?.updateMetadata('/'+t);$('#app').scrollTo(0,0);render();if(t==='belt')requestAnimationFrame(drawMap)}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=e=>{if(e&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey))return;e?.preventDefault();setTab(b.dataset.tab);if(innerWidth<900)document.body.classList.remove('comms-open')});
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>setTab(b.dataset.go));
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- belt controls ---------- */
+const amt=()=>Math.max(0,parseFloat(($('#amt').value||'0').replace(',','.'))||0);
+let mode='manual',autoN=5,autoOn=false;
+const crowdMap=()=>{const c={};S.deps.forEach(d=>{(c[d.i]=c[d.i]||new Set()).add(d.who)});return c};
+function pick(n,strat){const crowd=crowdMap(),hid=tiles.map((t,i)=>i).filter(i=>!tiles[i].s&&!S.sel.has(i));let out;
+ if(strat==='random')out=hid.sort(()=>Math.random()-.5).slice(0,n);
+ else{const sc=hid.map(i=>[i,expM(i)-.15*((crowd[i]||{size:0}).size)]).sort((a,b)=>b[1]-a[1]);if(strat==='spread'){out=[];for(const [i] of sc){if(out.every(j=>Math.abs(j%G-i%G)+Math.abs((j/G|0)-(i/G|0))>6))out.push(i);if(out.length>=n)break}}else out=sc.slice(0,n).map(x=>x[0])}
+ return out}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const v=b.dataset.a,n=Math.max(1,mode==='auto'?autoN:S.sel.size);$('#amt').value=v==='split'?Math.floor(S.hype/n*1000)/1000:v;ui()});
+$('#amt').oninput=ui;
+$('#mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;autoOn=false;$('#mode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#manualBox').hidden=mode!=='manual';$('#autoBox').hidden=mode!=='auto';ui()};
+$('#autoN').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;autoN=+b.dataset.n;$('#autoN').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));ui()};
+$('#chips').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){S.sel.delete(+b.dataset.rm);ui()}};
+$('#auto').onclick=()=>{const room=16-S.sel.size;if(!room)return toast('You already have 16 picks.');pick(Math.min(5,room),'best').forEach(i=>S.sel.add(i));toast('Added the hidden asteroids with the best odds.');ui()};
+$('#share').onclick=()=>{if(!S.sel.size)return toast('Pick at least one asteroid to share.');openComms();const t=[...S.sel].slice(0,4).map(i=>'@'+(i%G)+','+(i/G|0)).join(' ');$('#chIn').value=('Eyeing '+t+' ').slice(0,240);$('#chIn').focus()};
+$('#hideSteps').onclick=()=>{$('#steps').classList.add('hide');try{localStorage.setItem('cosmine-steps','0')}catch(e){}};
+try{if(localStorage.getItem('cosmine-steps')==='0')$('#steps').classList.add('hide')}catch(e){}
+$('#clear').onclick=()=>{S.sel.clear();S.scan=-1;ui()};
+function deploy(list,a,quiet){if(CH){if(!list.length)return false;if(a<.001){toast('Minimum 0.001 HYPE per asteroid.');return false}CH.drill(list,a);return true}const cost=a*list.length;if(!list.length)return false;if(a<.001){toast('Minimum 0.001 HYPE per asteroid.');return false}if(cost>S.hype){toast('Not enough HYPE.');return false}S.hype-=cost;list.forEach(i=>S.deps.push({i,who:'you',a}));if(!quiet)toast(`Deployed ${fmt(cost)} HYPE on ${list.length} asteroid${list.length>1?'s':''}`);return true}
+$('#drill').onclick=()=>{if(mode==='auto'){autoOn=!autoOn;if(autoOn){if(!deploy(pick(autoN,$('#strat').value),amt()))autoOn=false;else toast('Autopilot engaged.')}else toast('Autopilot off.');return ui()}if(deploy([...S.sel],amt()))S.sel.clear();ui()};
+$('#drill2').onclick=()=>$('#drill').click();
+$('#scan').onclick=()=>{const c=[...S.sel];if(c.length!==1||tiles[c[0]].s)return toast('Pick exactly 1 hidden asteroid to Scan.');if(CH){S.sel.delete(c[0]);return CH.scan(c[0])}if(S.cosm<500)return toast('Not enough COSM.');if(S.scan>=0)return toast('One Scan per Orbit in this demo.');S.cosm-=500;S.burn+=500;S.scan=c[0];S.sel.delete(c[0]);toast('Scan sent. 500 COSM burned, result when the Orbit closes.');ui()};
+document.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{const k=b.dataset.claim;if(CH)return k==='y'?CH.claimRefinery():CH.claim();if(k==='c'){if(!S.cC)return toast('No COSM to claim yet.');S.cosm+=S.cC;toast(`Claimed ${fmt(S.cC,0)} COSM`);S.cC=0}else if(k==='h'){if(!S.cH)return toast('No HYPE to claim yet.');S.hype+=S.cH;toast(`Claimed ${fmt(S.cH)} HYPE`);S.cH=0}else{if(!S.yld)return toast('Nothing refined yet.');S.hype+=S.yld;toast(`Claimed ${fmt(S.yld,5)} HYPE`);S.yld=0}ui()});
+
+/* ---------- wallet ---------- */
+const short=a=>a.slice(0,6)+'…'+a.slice(-4);
+async function connectWallet(){if(CH)return CH.connect();if(window.__cosWallet)return window.__cosWallet.connect();toast('Wallet is loading. Please try again.');return false}
+$('#wallet').onclick=connectWallet;
+
+/* ---------- refinery ---------- */
+let stMode='stake';
+$('#stMode').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;stMode=b.dataset.s;$('#stMode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));render()};
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stAmt').value=Math.floor((stMode==='stake'?S.cosm:S.staked)*b.dataset.st/100);render()});
+$('#stAmt').oninput=render;
+$('#stGo').onclick=()=>{if(CH&&stMode==='unstake'&&S.canWithdraw)return CH.withdraw();const v=Math.floor(parseFloat($('#stAmt').value)||0);if(v<=0)return toast('Enter an amount.');if(CH)return stMode==='stake'?CH.lock(v):CH.release(v);if(stMode==='stake'){if(v>S.cosm)return toast('Not enough COSM.');S.cosm-=v;S.staked+=v;toast(`Locked ${fmt(v,0)} COSM in the Refinery`)}else{if(v>S.staked)return toast('More than you have locked.');S.staked-=v;S.pend+=v;toast(`Releasing ${fmt(v,0)} COSM · ready in 3 days`)}ui()};
+
+/* ---------- simulation ---------- */
+Object.assign(S,{burn:LIVE_DEFAULT?0:184500,rev:0,log:[],bb:[],pend:0,price:.0000042,minersC:{},best:{},flash:null});
+const BOTN=['Kepler','Vesta','Pallas','Ceres','Juno','Hygiea','Psyche','Eros','Ida','Gaspra','Mathilde','Itokawa','Bennu','Ryugu','Lutetia','Steins'];
+const botName=w=>BOTN[parseInt(w.slice(1))%BOTN.length]+'-'+w.slice(1).padStart(2,'0');
+if(!LIVE_DEFAULT)(()=>{let v=S.vault;for(let k=24;k>0;k--){const dep=1+Math.random()*9,em=v*5e-6;v+=dep*.01/S.price-em;S.bb.push({o:S.orbit-k,h:dep*.01,c:dep*.01/S.price,v});S.rev+=dep*.03;
+ const g=Math.random()<.05?5:Math.random()<.2?4:3;S.log.push({o:S.orbit-k,txt:`${fmt(dep,2)} HYPE · best ${NAMES[g]}`,g,t:Date.now()-k*20000});
+ for(let j=0;j<4;j++){const w='b'+(Math.random()*40|0);S.minersC[w]=(S.minersC[w]||0)+em*.9/4;S.best[w]=Math.max(S.best[w]??-1,g-(j?1:0))}}S.vault=v})();
+function botTick(){if(Math.random()>.5)return;const rich=tiles.map((t,i)=>t.s===2&&t.g>=3?i:-1).filter(i=>i>=0);let i;if(rich.length&&Math.random()<.6){const r=rich[Math.random()*rich.length|0];i=r+[-1,1,-G,G,-G+1,G-1][Math.random()*6|0]}else i=Math.random()*G*G|0;if(i<0||i>=G*G||tiles[i].s)return;S.deps.push({i,who:'b'+(Math.random()*40|0),a:+(0.02+Math.random()**2*1.4).toFixed(3)})}
+const events=[];
+function sysEvent(txt,col){events.push({sys:true,txt,col,t:Date.now()});if(events.length>40)events.shift();renderChat()}
+function settle(){const total=S.deps.reduce((s,d)=>s+d.a,0),pot=total*.97,touched=[...new Set(S.deps.map(d=>d.i))].sort((a,b)=>a-b),res=[];let best=-1;
+ S.neb+=total*.005;S.rev+=total*.03;
+ touched.forEach(i=>{const t=tiles[i],g=t.s===1?t.g:sample(i),who=new Set(S.deps.filter(d=>d.i===i).map(d=>d.who)).size;if(Math.random()<Math.min(.2,.02*(who-1))){tiles[i]={s:3,g:0,ex:0};S.neb+=S.deps.filter(d=>d.i===i).reduce((s,d)=>s+d.a,0);sysEvent(`Collapse at @${i%G},${i/G|0} · ${who} miners`,'#ff4d2e')}else{tiles[i]={s:2,g,ex:0};best=Math.max(best,g);if(g===5)sysEvent(`Stellarite struck at @${i%G},${i/G|0}`,GC[5]);else if(g===4&&Math.random()<.5)sysEvent(`Platinum found at @${i%G},${i/G|0}`,GC[4])}});
+ if(S.scan>=0&&!tiles[S.scan].s){tiles[S.scan]={s:1,g:sample(S.scan),ex:2,mine:true};res.push([`Scan ${S.scan%G},${S.scan/G|0}`,NAMES[tiles[S.scan].g]])}
+ const wOf=d=>tiles[d.i].s===3?0:d.a*MULT[tiles[d.i].g],W=S.deps.reduce((s,d)=>s+wOf(d),0),em=S.deps.length?S.vault*5e-6:0;S.vault-=em;
+ if(W>0)S.deps.forEach(d=>{const w=wOf(d);if(!w)return;S.minersC[d.who]=(S.minersC[d.who]||0)+em*.9*w/W;S.best[d.who]=Math.max(S.best[d.who]??-1,tiles[d.i].g)});
+ let yH=0,yC=0;const mine=S.deps.filter(d=>d.who==='you');
+ if(W>0){mine.forEach(d=>{const h=pot*wOf(d)/W,c=em*.9*wOf(d)/W;yH+=h;yC+=c;const t=tiles[d.i];res.push([`${d.i%G},${d.i/G|0} · ${t.s===3?'Collapsed':NAMES[t.g]}`,`+${fmt(h)} HYPE · +${fmt(c,0)} COSM`])})}else{S.neb+=pot;mine.forEach(d=>res.push([`${d.i%G},${d.i/G|0} · ${tiles[d.i].s===3?'Collapsed':NAMES[tiles[d.i].g]}`,'0 HYPE']))}
+ touched.filter(i=>tiles[i].s===2&&tiles[i].g===5).forEach(i=>{const on=S.deps.filter(d=>d.i===i),sum=on.reduce((s,d)=>s+d.a,0),strike=S.neb*.2;S.neb-=strike;const m=on.filter(d=>d.who==='you').reduce((s,d)=>s+d.a,0);if(m){yH+=strike*m/sum;res.push(['Stellarite Strike',`+${fmt(strike*m/sum)} HYPE`])}});
+ if(S.deps.length&&Math.random()<1/500){const mw=mine.reduce((s,d)=>s+wOf(d),0);if(W>0&&mw){yH+=S.neb*mw/W;res.push(['Nebula Pot hit!',`+${fmt(S.neb*mw/W)} HYPE`])}sysEvent(`Nebula Pot paid out in Orbit #${S.orbit}`,'#ff4d2e');S.neb=0}
+ if(S.staked)S.yld+=total*.01*S.staked/(4e7+S.staked);
+ const buy=total*.01/S.price;S.vault+=buy;S.bb.push({o:S.orbit,h:total*.01,c:buy,v:S.vault});
+ S.log.push({o:S.orbit,txt:`${fmt(total,2)} HYPE · ${touched.length} tiles · best ${best>=0?NAMES[best]:'none'}`,g:best,t:Date.now()});
+ S.cH+=yH;S.cC+=yC;tiles.forEach(t=>{if(t.s===1&&t.ex>0)t.ex--});
+ if(res.length){$('#results').innerHTML=res.map(([a,b])=>`<div><span>${a}</span><span>${b}</span></div>`).join('');$('#lastNo').textContent='#'+S.orbit;toast(`Orbit #${S.orbit} settled: +${fmt(yH)} HYPE, +${fmt(yC,0)} COSM`)}
+ S.deps=[];S.scan=-1;S.orbit++;S.sel.forEach(i=>{if(tiles[i].s)S.sel.delete(i)});
+ if(autoOn&&!deploy(pick(autoN,$('#strat').value),amt(),true)){autoOn=false;toast('Autopilot stopped: not enough HYPE.')}}
+
+/* ---------- comms (public chat, wallet identity) ---------- */
+let db=null,me=null,msgs=[],unread=0,lastSend=0,guest=false;
+const hue=a=>{let h=0;for(const c of a)h=(h*31+c.charCodeAt(0))%360;return h};
+const fmtTxt=t=>esc(t).replace(/@(\d{1,2}),(\d{1,2})/g,(m,x,y)=>+x<G&&+y<G?`<button class="coord" data-x="${x}" data-y="${y}">${x},${y}</button>`:m);
+function openComms(){document.body.classList.add('comms-open');unread=0;renderBadge();renderChat()}
+$('#commsBtn').onclick=$('#commsBtn2').onclick=()=>document.body.classList.contains('comms-open')?document.body.classList.remove('comms-open'):openComms();
+$('#commsClose').onclick=()=>document.body.classList.remove('comms-open');
+function renderBadge(){const c=$('#commsCnt');c.textContent=unread>9?'9+':unread;c.classList.toggle('on',unread>0)}
+function renderId(){const box=$('#chId'),inp=$('#chIn'),send=$('#chSend');let can=false;
+ if(CH&&CH.comms){const addr=S.addr||(CH.comms.session&&CH.comms.session.address);can=true;box.innerHTML=addr?`<span>Posting as</span><b>${esc(short(addr))}</b><span class="tag">wallet</span>`:'<span>Reading is open to all. Connect your wallet to post.</span><button class="pill solid" id="chConnect">Connect wallet</button>';inp.disabled=send.disabled=false;const c=$('#chConnect');if(c)c.onclick=()=>CH.connect();return}
+ if(LIVE_DEFAULT){box.innerHTML=S.addr?`<span>Posting as</span><b>${esc(short(S.addr))}</b><span class="tag">wallet</span>`:'<span>Reading is open to all. Connect your wallet to post.</span><button class="pill solid" id="chConnect">Connect wallet</button>';inp.disabled=send.disabled=false;const c=$('#chConnect');if(c)c.onclick=connectWallet;return}
+ if(!db){box.innerHTML='<span>Public chat needs a signed-in Claude session here. In the live app it runs on the Cosmine server.</span>'}
+ else if(S.addr){can=true;box.innerHTML=`<span>Posting as</span><b>${esc(short(S.addr))}</b><span class="tag">${S.sig?'wallet signed':'wallet'}</span>`}
+ else if(guest){can=true;box.innerHTML='<span>Posting as a <b>guest</b> (preview only, no wallet)</span><button class="pill" id="chConnect">Connect wallet</button>'}
+ else{box.innerHTML='<span>Connect a wallet to post. Your address is your name.</span><button class="pill solid" id="chConnect">Connect wallet</button><button class="pill" id="chGuest">Preview as guest</button>'}
+ inp.disabled=send.disabled=!can;const c=$('#chConnect');if(c)c.onclick=connectWallet;const g=$('#chGuest');if(g)g.onclick=()=>{guest=true;renderId()}}
+function renderChat(){const list=$('#chList'),atBottom=list.scrollHeight-list.scrollTop-list.clientHeight<60;
+ const items=msgs.map(m=>({...m,t:m.t||0})).concat(events).sort((a,b)=>a.t-b.t).slice(-120);
+ list.innerHTML=items.length?items.map(m=>m.sys?`<div class="evt"><i style="background:${m.col}"></i><span>${fmtTxt(m.txt)}</span></div>`:
+  `<div class="msg${(m.uid&&m.uid===me)||(m.addr&&S.addr&&m.addr.toLowerCase()===S.addr)?' mine':''}"><div class="who"><span class="av" style="background:hsl(${hue(m.name||'x')} 70% 55%)"></span><b>${esc(m.name||'unknown')}</b>${m.kind==='guest'?'<span class="tag">guest</span>':m.sig?'<span class="tag">signed</span>':''}<span>${new Date(m.t).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</span></div><div class="txt">${fmtTxt(m.text||'')}</div></div>`).join(''):'<div class="evt"><span>No messages yet. Say hello to the Sector.</span></div>';
+ if(atBottom||!list.dataset.init){list.scrollTop=list.scrollHeight;list.dataset.init=1}}
+$('#chList').onclick=e=>{const b=e.target.closest('.coord');if(!b)return;const i=+b.dataset.y*G+ +b.dataset.x;if(tab!=='belt')setTab('belt');S.flash={i,until:Date.now()+2600};focus=i;inspect(i);if(innerWidth<900)document.body.classList.remove('comms-open');const t=tiles[i];toast(`Tile ${b.dataset.x},${b.dataset.y}: ${t.s===2?NAMES[t.g]+' (mined)':t.s===3?'collapsed':t.s===1?'scanned '+NAMES[t.g]:'hidden · ×'+expM(i).toFixed(2)+' expected'}`)};
+$('#chForm').onsubmit=async e=>{e.preventDefault();const text=$('#chIn').value.trim();if(!text)return;if(CH&&CH.comms){if(Date.now()-lastSend<3000)return toast('Slow down a little: one message every 3 seconds.');lastSend=Date.now();$('#chIn').value='';if(!(await CH.comms.send(text)))$('#chIn').value=text;return}if(!db)return toast('Chat is offline in this view.');if(Date.now()-lastSend<3000)return toast('Slow down a little: one message every 3 seconds.');
+ const name=S.addr?short(S.addr):'guest-'+(me||'0000').slice(-4);lastSend=Date.now();$('#chIn').value='';
+ try{await db.collection('comms').doc(Date.now().toString(36)+Math.random().toString(36).slice(2,6)).set({text:text.slice(0,240),name,addr:S.addr||'',kind:S.addr?'wallet':'guest',sig:S.sig?1:0,uid:me||'',t:Date.now()})}catch(err){toast('Message not sent: you may only have view access to this page.');$('#chIn').value=text}};
+(async()=>{renderId();renderChat();if(LIVE_DEFAULT)return;try{const u=await claude.use('user');if(u)me=await u.id()}catch(e){}
+ try{db=await claude.use('db')}catch(e){db=null}renderId();if(!db){$('#chState').textContent='Offline in this view';return}
+ $('#chState').textContent='Sector 1 channel · live';let first=true;const timer=setTimeout(()=>{if(first)$('#chState').textContent='Sector 1 channel · connecting…'},10000);
+ db.collection('comms').orderBy('t','desc').limit(80).onSnapshot(snap=>{clearTimeout(timer);if(CH&&CH.comms)return;const docs=(snap.docs||snap).map(d=>typeof d.data==='function'?d.data():d);const before=msgs.length;msgs=docs.filter(Boolean).reverse();if(!first&&msgs.length>before&&!document.body.classList.contains('comms-open')){unread+=msgs.length-before;renderBadge()}first=false;$('#chState').textContent='Sector 1 channel · live';renderChat()},err=>{clearTimeout(timer);$('#chState').textContent='Could not load messages'})})();
+if(innerWidth>=1400)document.body.classList.add('comms-open');
+
+/* ---------- render ---------- */
+const COIN='<img class="coin" src="assets/logo.png" alt="">';
+const card=(l,v,e)=>{const m=String(v).match(/^(.*?) (COSM|HYPE)$/);return `<div class="card"><small>${l}</small><b>${m?(m[2]==='COSM'?COIN:'')+m[1]+'<span>'+m[2]+'</span>':v}</b>${e?`<em>${e}</em>`:''}</div>`};
+const ago=t=>{const s=(Date.now()-t)/1000|0;return s<60?s+'s ago':(s/60|0)+'m ago'};
+function render(){
+ if(tab==='observatory'){const rev=tiles.filter(t=>t.s===2||t.s===3),cnt=[0,0,0,0,0,0];rev.forEach(t=>cnt[t.s===3?0:t.g]++);const coll=tiles.filter(t=>t.s===3).length;
+  $('#compBar').innerHTML=cnt.map((c,g)=>`<i style="width:${rev.length?c/rev.length*100:0}%;background:${GC[g]}" title="${NAMES[g]}"></i>`).join('');
+  $('#compLegend').innerHTML=cnt.map((c,g)=>`<span><b style="background:${GC[g]}"></b>${NAMES[g]} ${rev.length?(c/rev.length*100).toFixed(1):0}%</span>`).join('');
+  $('#compNote').textContent=`${rev.length} of ${G*G} asteroids revealed · ${coll} collapsed`;
+  const emRate=(S.rate||500)/1e8,emPct=((S.rate||500)/1e6).toFixed(4).replace(/\.?0+$/,''),sup=S.totalSupply||1e9;
+  $('#ovCards').innerHTML=card('Reward Vault',fmt(S.vault,0)+' COSM','no withdraw function')+card('Emission / Orbit',fmt(S.vault*emRate,0)+' COSM',emPct+'% of Vault')+card('Burned by Scans',fmt(S.burn,0)+' COSM')+card('Protocol revenue',fmt(S.rev,4)+' HYPE','3% of deployed')+card('Max supply',fmt(sup,0),'fixed, no mint');
+  if(CH){const st=S.stats||{orbits:[],miners:[]};$('#top').innerHTML=st.miners.length?st.miners.slice(0,10).map((m,k)=>`<tr><td>${k+1}</td><td class="mono">${m.addr.toLowerCase()===S.addr?'<b>You</b>':esc(short(m.addr))}</td><td>${m.tiles} tiles</td><td>${fmt(m.hype,3)} HYPE</td></tr>`).join(''):'<tr><td colspan="4">No miners yet this Sector.</td></tr>';$('#log').innerHTML=st.orbits.length?st.orbits.slice(0,30).map(l=>`<div><span>#${l.orbit}</span><span>${fmt(l.total,3)} HYPE · best ${esc(l.best||'none')}</span><span>${ago(l.t)}</span></div>`).join(''):'<div><span></span><span>No settled Orbits yet.</span><span></span></div>'}else{
+  const rows=Object.entries(S.minersC).sort((a,b)=>b[1]-a[1]).slice(0,10);$('#top').innerHTML=rows.map(([w,c],k)=>`<tr><td>${k+1}</td><td>${w==='you'?'<b>You</b>':esc(botName(w))}</td><td><span class="dot" style="background:${GC[Math.max(0,S.best[w]??0)]}"></span>${NAMES[Math.max(0,S.best[w]??0)]}</td><td>${fmt(c,0)}</td></tr>`).join('');
+  $('#log').innerHTML=S.log.slice(-30).reverse().map(l=>`<div><span>#${l.o}</span><span><span class="dot" style="background:${l.g>=0?GC[l.g]:'transparent'}"></span>${esc(l.txt)}</span><span>${ago(l.t)}</span></div>`).join('')}}
+ if(tab==='cosm')renderCosm();
+ if(tab==='refinery'){const locked=CH?S.totalLocked:4e7+S.staked,share=locked>0?(S.staked/locked*100):0;$('#stCards').innerHTML=card('Locked in Refinery',fmt(locked,0)+' COSM')+card('Your share',share.toFixed(4)+'%')+card('Reward Vault',fmt(S.vault,0)+' COSM')+card('Release time','3 days');
+  $('#stNote').textContent=stMode==='stake'?`Available: ${fmt(S.cosm,0)} COSM`:`Locked: ${fmt(S.staked,0)} COSM`;$('#stGo').textContent=stMode==='stake'?'Lock COSM':(CH&&S.canWithdraw?'Withdraw released COSM':'Start release');$('#stPend').textContent=S.pend?fmt(S.pend,0)+' COSM · 3 days':'—';
+  if(CH)$('#bb').innerHTML=`<tr><td>All time</td><td>${fmt(S.hypeSpent||0,4)}</td><td>${fmt(S.bought||0,0)}</td><td>${fmt(S.vault,0)}</td></tr>`;else $('#bb').innerHTML=S.bb.slice(-12).reverse().map(b=>`<tr><td>#${b.o}</td><td>${fmt(b.h,4)}</td><td>${fmt(b.c,0)}</td><td>${fmt(b.v,0)}</td></tr>`).join('')}}
+function renderCosm(){const sup=S.totalSupply||1e9,locked=CH?S.totalLocked:4e7+S.staked,bought=CH?(S.bought||0):S.bb.reduce((t,b)=>t+b.c,0),em=S.vault*(S.rate||500)/1e8,circ=Math.max(0,sup-S.vault-S.burn-locked);
+ $('#cosmCards').innerHTML=card('Max supply',fmt(sup,0)+' COSM','fixed, no mint')+card('Reward Vault',fmt(S.vault,0)+' COSM',(S.vault/sup*100).toFixed(2)+'% of supply')+card('Circulating',fmt(circ,0)+' COSM','outside Vault, Refinery and burn')+card('Emission / day',fmt(em*1440,0)+' COSM','max at 60s Orbits (active rounds)');
+ $('#uEmit').innerHTML=COIN+fmt(em,0);$('#uBurn').innerHTML=COIN+fmt(S.burn,0);$('#uLock').innerHTML=COIN+fmt(locked,0);$('#uBuy').innerHTML=COIN+fmt(bought,0);
+ $('#yWallet').innerHTML=COIN+fmt(S.cosm,0);$('#yMined').innerHTML=COIN+fmt(S.cC,0);$('#yLocked').innerHTML=COIN+fmt(S.staked,0);
+ const parts=[['Reward Vault',S.vault,'#ff4d2e'],['Locked in Refinery',locked,'#2f6bff'],['Burned',S.burn,'#55555b'],['Circulating',circ,'#39f0c8']];
+ $('#supBar').innerHTML=parts.map(p=>`<i style="width:${p[1]/sup*100}%;background:${p[2]}"></i>`).join('');$('#supLegend').innerHTML=parts.map(p=>`<span><b style="background:${p[2]}"></b>${p[0]} ${(p[1]/sup*100).toFixed(2)}%</span>`).join('');
+ const ca=(CH&&CH.cfg.addresses.cosm)||'0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821',ex=(CH&&CH.cfg.explorer)||'https://elysium.kinetiq.xyz/explorer';$('#caTxt').innerHTML=/^https:/.test(ex)?`<a href="${esc(ex)}/address/${esc(ca)}" target="_blank" rel="noopener noreferrer">${esc(ca)}</a>`:esc(ca);const tl=$('#tradeLink');if(CH&&CH.cfg.montraUrl){tl.href=CH.cfg.montraUrl;tl.style.opacity=1}else{tl.removeAttribute('href');tl.style.opacity=.5}}
+$('#copyCa').onclick=async()=>{const ca=(CH&&CH.cfg.addresses.cosm)||'0x6194F38E3bc208f8ce3327E0bc0ec66Ef6EDA821';try{await navigator.clipboard.writeText(ca);toast('Contract address copied')}catch(e){toast(ca)}};
+$('#tradeLink').onclick=e=>{if(!(CH&&CH.cfg.montraUrl)){e.preventDefault();toast('Montra trade link is not configured yet.')}};
+document.querySelectorAll('#dnav a').forEach(a=>a.onclick=e=>{e.preventDefault();const t=document.querySelector(a.getAttribute('href'));if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});document.querySelectorAll('#dnav a').forEach(x=>x.classList.toggle('on',x===a))});
+$('#docsBtn').onclick=()=>enterApp('docs');
+let renderTick=0;
+function ui(){const total=S.deps.reduce((t,d)=>t+d.a,0),a=amt(),sel=[...S.sel],crowd=crowdMap();
+ $('#bal').textContent=fmt(S.hype)+' HYPE';$('#cosmBal').textContent=fmt(S.cosm,0);if(S.scanPrice)$('#scanPrice').textContent=fmt(S.scanPrice,0);$('#cH').textContent=fmt(S.cH);$('#cC').textContent=fmt(S.cC,0);$('#stk').textContent=fmt(S.staked,0);$('#yld').textContent=fmt(S.yld,5);
+ $('#pot').textContent=fmt(total*.97)+' HYPE';$('#neb').textContent=fmt(S.neb,2)+' HYPE';$('#miners').textContent=new Set(S.deps.map(d=>d.who)).size;$('#orbitNo').textContent='Orbit #'+S.orbit;
+ $('#explored').textContent=(tiles.filter(t=>t.s).length/(G*G)*100).toFixed(1)+'%';
+ const sec=Math.max(0,Math.ceil(S.t));$('#secs').textContent=sec;$('#msecs').textContent=sec;$('#arc').style.strokeDashoffset=264*(1-S.t/S.len);
+ const st=$('#status');st.classList.toggle('closing',S.t<=5);st.querySelector('span').textContent=S.t<=5?'Closing · last seconds to deploy':'Orbit open · deploy before it closes';
+ const mineD=S.deps.filter(d=>d.who==='you');$('#posTot').textContent=fmt(mineD.reduce((t,d)=>t+d.a,0))+' HYPE';
+ $('#pos').innerHTML=mineD.length?mineD.map(d=>`<div><span>${d.i%G},${d.i/G|0} · ${crowd[d.i].size} miner${crowd[d.i].size>1?'s':''}</span><span>${fmt(d.a)} HYPE</span></div>`).join(''):'<div><span>Nothing deployed yet.</span><span></span></div>';
+ const n=mode==='auto'?autoN:sel.length,cost=a*n,ok=n&&a>=.001&&cost<=S.hype;
+ $('#selCount').textContent=`${sel.length} / 16`;
+ $('#chips').innerHTML=sel.length?sel.map(i=>`<span class="chip">${i%G},${i/G|0} <em>×${expM(i).toFixed(2)}</em><button data-rm="${i}" aria-label="Remove ${i%G},${i/G|0}">✕</button></span>`).join(''):'<span class="empty">Click hidden asteroids on the map.</span>';
+ $('#sCost').textContent=fmt(cost)+' HYPE'+(mode==='auto'?' / Orbit':'');$('#sCost').style.color=cost>S.hype?'var(--accent)':'';
+ $('#sExp').textContent=mode==='manual'&&sel.length?'×'+(sel.reduce((t,i)=>t+expM(i),0)/sel.length).toFixed(2):'—';
+ $('#sRisk').textContent=mode==='manual'&&sel.length?Math.max(...sel.map(i=>Math.min(20,2*((crowd[i]?crowd[i].size:0)+(crowd[i]&&crowd[i].has('you')?0:1)-1))))+'%':'—';
+ let label;if(mode==='auto')label=autoOn?'Disengage Autopilot':(cost>S.hype?'Not enough HYPE':`Engage Autopilot · ${fmt(cost)} HYPE / Orbit`);else label=!n?'Pick asteroids first':a<.001?'Minimum 0.001 HYPE each':cost>S.hype?'Not enough HYPE':`Deploy ${fmt(cost)} HYPE on ${n} asteroid${n>1?'s':''}`;
+ const can=mode==='auto'?(autoOn||ok):ok;[$('#drill'),$('#drill2')].forEach(b=>{b.disabled=!can;b.textContent=label;b.style.background=autoOn?'var(--chip)':'';b.style.color=autoOn?'var(--chipink)':''});
+ const scanOk=mode==='manual'&&sel.length===1&&!tiles[sel[0]].s;$('#scan').disabled=!scanOk;$('#scan').style.opacity=scanOk?1:.45;
+ if(tab==='belt')drawMap();if(++renderTick%4===0){render();if(focus>=0&&!$('#insp').matches(':hover'))inspect(focus)}}
+let lastT=performance.now();
+setInterval(()=>{const now=performance.now(),dt=(now-lastT)/1000;lastT=now;if(CH){S.t=Math.max(0,CH.endsAt-Date.now()/1000);if(inApp)ui();return}if(LIVE_DEFAULT)return;S.t-=dt;if(inApp||Math.random()<.3)botTick();if(S.t<=0){settle();S.t=S.len}if(inApp)ui()},250);
+
+document.fonts&&document.fonts.ready.then(()=>{['coin','hash'].forEach(k=>{if(artDone.has(k))return;seed=k.length*97;TEX[k](texCanvas(k).getContext('2d'));(users[k]||[]).forEach(t=>t.needsUpdate=true)});loadArt()});
+Object.assign(S,{totalLocked:LIVE_DEFAULT?0:4e7,rate:500});
+window.__cos={S,tiles,G,NAMES,MULT,ui,render,toast,renderChat,renderId,renderBadge,short,fmt,esc,pick,amt,deploy,setTab,
+ setCH:x=>{CH=x;document.body.classList.add('live');renderId();const a=x.cfg.addresses,ex=x.cfg.explorer;$('#dContracts').innerHTML='<div class="scroll"><table class="hist"><tbody>'+[['COSM token',a.cosm],['CosmineGame',a.game],['RewardVault',a.vault],['CosmRefinery',a.refinery],['RandomBeacon',a.beacon],['BuybackEngine',a.buyback]].map(([n,v])=>`<tr><td>${n}</td><td class="mono">${ex&&/^https:/.test(ex)?`<a href="${esc(ex)}/address/${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`:esc(v)}</td></tr>`).join('')+'</tbody></table></div>'},
+ setMsgs:(list,fresh)=>{const before=msgs.length;msgs=list;if(fresh&&msgs.length>before&&!document.body.classList.contains('comms-open')){unread+=msgs.length-before;renderBadge()}renderChat()},
+ setResults:(rows,o)=>{$('#results').innerHTML=rows.map(([a,b])=>`<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('');$('#lastNo').textContent='#'+o},
+ onNewOrbit:()=>{if(autoOn&&mode==='auto'){const l=pick(autoN,$('#strat').value);if(l.length)deploy(l,amt(),true)}},
+ stopAuto:()=>{autoOn=false;ui()},
+ setWalletLabel:t=>{$('#wallet').textContent=t},
+ isInApp:()=>inApp};
+applyTheme();onScroll();ui();
+{const route=location.pathname.slice(1),h=location.hash.slice(1),page=['belt','observatory','refinery','cosm','docs'].includes(route)?route:h;if(['belt','observatory','refinery','cosm','docs'].includes(page))enterApp(page);else if(['sektor','mine'].includes(h))enterApp('belt')}
+}
+</script>
+<script type="module" src="chain.js?cosmine=live4"></script>
+</body>
+</html>
